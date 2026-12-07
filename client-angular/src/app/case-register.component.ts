@@ -1,9 +1,11 @@
 import { Component, OnInit, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { TrpcService } from "./trpc.service";
 
 @Component({
   selector: "app-case-register",
   standalone: true,
+  imports: [RouterLink],
   template: `
     <main style="padding:2rem;font-family:system-ui,sans-serif;max-width:1100px;margin:auto">
       <h1>Case register</h1>
@@ -22,7 +24,7 @@ import { TrpcService } from "./trpc.service";
           <tbody>
             @for (r of rows(); track r.id) {
               <tr style="border-top:1px solid #e5e7eb">
-                <td style="padding:.75rem">{{ r.caseNumber }}</td>
+                <td style="padding:.75rem"><a [routerLink]="['/cases', r.id]" style="color:#2563eb">{{ r.caseNumber }}</a></td>
                 <td style="padding:.75rem">{{ r.title }}</td>
                 <td style="padding:.75rem">{{ r.status }}</td>
                 <td style="padding:.75rem">{{ r.province }}</td>
