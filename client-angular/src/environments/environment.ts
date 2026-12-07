@@ -1,4 +1,4 @@
 export const environment = {
-  supabaseUrl: "https://your-project.supabase.co",
-  supabaseAnonKey: "your-anon-key",
+  supabaseUrl: "https://zluxwwxzzxlydgnzmeyh.supabase.co",
+  supabaseAnonKey: "sb_publishable_yh2eAHJcdmEhAW7TLQrCKw_5rBBdu5r",
 };

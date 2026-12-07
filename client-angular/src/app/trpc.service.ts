@@ -7,9 +7,11 @@ export type AppRouter = any;
 export class TrpcService {
   client = createTRPCProxyClient<AppRouter>({
     links: [
-      httpBatchLink({
-        url: "http://localhost:3001/api/trpc",
-        transformer: superjson,
+    httpBatchLink({
+      url: window.location.hostname === "localhost"
+        ? "http://localhost:3001/api/trpc"
+        : "/api/trpc",
+      transformer: superjson,
         fetch(url, options) {
           return fetch(url, { ...options, credentials: "include" });
         },
