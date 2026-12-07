@@ -99,7 +99,16 @@ export async function authenticateSupabaseRequest(req?: any, res?: any): Promise
     "../db"
   );
 
-  const supabase = await createServerClient();
+  let supabase: any;
+  const authHeader = req?.headers?.authorization || req?.headers?.Authorization;
+  if (typeof authHeader === "string" && authHeader.toLowerCase().startsWith("bearer ")) {
+    const token = authHeader.slice(7).trim();
+    const { url, anonKey } = await (await import("./supabaseAuth")).supabasePublicConfig();
+    const { createClient } = await import("@supabase/supabase-js");
+    supabase = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } } });
+  } else {
+    supabase = await createServerClient(req, res);
+  }
 
   // The token first, then the claim it carries-in that order, and the order
   // is the point rather than a detail.
