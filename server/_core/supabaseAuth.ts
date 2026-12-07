@@ -20,7 +20,6 @@
  * -`createBrowserClient`-the anon key, for the sign-in form.
  */
 
-import { cookies } from "next/headers";
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { isSupabaseUrl, supabaseUrlFault } from "@shared/supabaseUrl";
@@ -135,30 +134,21 @@ export async function createServerClient(req?: any, res?: any) {
               };
             });
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet: { name: string; value: string; options?: any }[]) {
           for (const { name, value, options } of cookiesToSet) {
-            res.cookie(name, value, options ?? {});
+            if (typeof res.cookie === "function") res.cookie(name, value, options ?? {});
           }
         },
       },
     });
   }
-  const cookieStore = await cookies();
-
+  // No request context (server-side/test usage): no cookies.
   return createSupabaseServerClient(url, anonKey, {
     cookies: {
       getAll() {
-        return cookieStore.getAll();
+        return [];
       },
-      setAll(cookiesToSet) {
-        try {
-          for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
-          }
-        } catch {
-          // Server Components cannot set cookies.
-        }
-      },
+      setAll() {},
     },
   });
 }

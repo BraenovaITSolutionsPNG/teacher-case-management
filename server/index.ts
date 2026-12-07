@@ -10,6 +10,7 @@ import { readStoredObject } from "./_core/storageProxyHandlers";
 import { storageGetSignedUrl } from "./storage";
 import { ENV } from "./_core/env";
 import { serializeCookie } from "./_core/cookies";
+import { nodeHTTPRequestHandler } from "@trpc/server/adapters/node-http";
 import path from "node:path";
 
 const app = express();
@@ -42,7 +43,7 @@ app.use("/api/trpc", async (req, res) => {
       captured.context = ctx;
       return ctx;
     },
-    onError({ error, path }) {
+    onError({ error, path }: { error: any; path?: string }) {
       if (error.code === "INTERNAL_SERVER_ERROR") {
         console.error(`[trpc] ${path ?? "<no path>"} failed:`, error);
       }
