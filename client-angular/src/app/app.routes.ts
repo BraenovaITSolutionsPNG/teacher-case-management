@@ -4,6 +4,11 @@ import { HomeComponent } from "./home.component";
 import { CaseRegisterComponent } from "./case-register.component";
 import { NewCaseComponent } from "./new-case.component";
 import { CaseDetailComponent } from "./case-detail.component";
+import { ReportsComponent } from "./reports.component";
+import { AdminComponent } from "./admin.component";
+import { SettingsComponent } from "./settings.component";
+import { GuideComponent } from "./guide.component";
+import { NotFoundComponent } from "./not-found.component";
 
 export const routes: Routes = [
   { path: "", component: LoginComponent },
@@ -12,5 +17,10 @@ export const routes: Routes = [
   { path: "cases", component: CaseRegisterComponent },
   { path: "cases/:id", component: CaseDetailComponent },
   { path: "new-case", component: NewCaseComponent },
-  { path: "**", redirectTo: "" },
+  { path: "reports", component: ReportsComponent },
+  { path: "admin", component: AdminComponent },
+  { path: "settings", component: SettingsComponent },
+  { path: "guide", component: GuideComponent },
+  { path: "**", component: NotFoundComponent },
 ];
+PY
