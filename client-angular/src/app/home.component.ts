@@ -26,7 +26,14 @@ import { TrpcService } from "./trpc.service";
             <div style="font-size:2rem;font-weight:700;color:#dc2626">{{ data().overdue }}</div>
           </div>
         </div>
-        <p style="margin-top:1.5rem"><a routerLink="/cases" style="color:#2563eb">Open case register →</a> · <a routerLink="/new-case" style="color:#2563eb">Register new case →</a></p>
+      <nav style="margin-top:1rem;display:flex;gap:1rem;flex-wrap:wrap">
+        <a routerLink="/cases" style="color:#2563eb">Cases</a>
+        <a routerLink="/new-case" style="color:#2563eb">New case</a>
+        <a routerLink="/reports" style="color:#2563eb">Reports</a>
+        <a routerLink="/admin" style="color:#2563eb">Admin</a>
+        <a routerLink="/settings" style="color:#2563eb">Settings</a>
+        <a routerLink="/guide" style="color:#2563eb">Guide</a>
+      </nav>
       }
     </main>
   `,
