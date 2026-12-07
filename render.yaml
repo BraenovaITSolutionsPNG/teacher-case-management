@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: tsc-case-management
+    env: node
+    plan: free
+    buildCommand: pnpm install && pnpm --dir client-angular install && pnpm --dir client-angular build && pnpm build:server
+    startCommand: pnpm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: require
