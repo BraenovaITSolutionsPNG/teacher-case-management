@@ -7,7 +7,6 @@ import { RouterOutlet } from "@angular/router";
   imports: [RouterOutlet],
   template: `
     <main style="padding:1rem">
-      <h1>Teacher Case Management (MEAN)</h1>
       <router-outlet />
     </main>
   `,
