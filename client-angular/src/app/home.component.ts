@@ -1,9 +1,11 @@
 import { Component, OnInit, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { TrpcService } from "./trpc.service";
 
 @Component({
   selector: "app-home",
   standalone: true,
+  imports: [RouterLink],
   template: `
     <main style="padding:2rem;font-family:system-ui,sans-serif;max-width:960px;margin:auto">
       <h1>Overview</h1>
@@ -24,6 +26,7 @@ import { TrpcService } from "./trpc.service";
             <div style="font-size:2rem;font-weight:700;color:#dc2626">{{ data().overdue }}</div>
           </div>
         </div>
+        <p style="margin-top:1.5rem"><a routerLink="/cases" style="color:#2563eb">Open case register →</a></p>
       }
     </main>
   `,
