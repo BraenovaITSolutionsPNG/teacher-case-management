@@ -115,8 +115,34 @@ export function supabasePublicConfig(): { url: string; anonKey: string } {
  * `JWT_SECRET` and the `app_session_id` cookie belong to the previous
  * arrangement and are gone.
  */
-export async function createServerClient() {
+export async function createServerClient(req?: any, res?: any) {
   const { url, anonKey } = supabasePublicConfig();
+  if (req && res) {
+    return createSupabaseServerClient(url, anonKey, {
+      cookies: {
+        getAll() {
+          const header = req.headers?.cookie ?? "";
+          return header
+            .split(";")
+            .map((part: string) => part.trim())
+            .filter(Boolean)
+            .map((part: string) => {
+              const idx = part.indexOf("=");
+              if (idx < 0) return { name: part, value: "" };
+              return {
+                name: part.slice(0, idx).trim(),
+                value: decodeURIComponent(part.slice(idx + 1).trim()),
+              };
+            });
+        },
+        setAll(cookiesToSet) {
+          for (const { name, value, options } of cookiesToSet) {
+            res.cookie(name, value, options ?? {});
+          }
+        },
+      },
+    });
+  }
   const cookieStore = await cookies();
 
   return createSupabaseServerClient(url, anonKey, {
@@ -130,12 +156,7 @@ export async function createServerClient() {
             cookieStore.set(name, value, options);
           }
         } catch {
-          // Server Components cannot set cookies. This is expected and not an
-          // error: it happens when a session is refreshed while a Server
-          // Component renders. The refreshed token is persisted by the route
-          // handler or middleware that handles the next mutation, so the
-          // session survives; swallowing it here keeps a normal page render
-          // from throwing.
+          // Server Components cannot set cookies.
         }
       },
     },

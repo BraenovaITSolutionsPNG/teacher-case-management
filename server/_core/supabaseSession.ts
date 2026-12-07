@@ -94,7 +94,7 @@ const LAST_SIGNED_IN_RESOLUTION_MS = 5 * 60_000;
  * `SELECT version()` before it discovered there was nobody to identify. It now
  * costs one Supabase call and no database connection at all.
  */
-export async function authenticateSupabaseRequest(): Promise<AuthenticatedUser | null> {
+export async function authenticateSupabaseRequest(req?: any, res?: any): Promise<AuthenticatedUser | null> {
   const { getDb, getUserByAuthUserId, touchLastSignedIn } = await import(
     "../db"
   );

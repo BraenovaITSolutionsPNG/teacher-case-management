@@ -669,9 +669,7 @@ function LoginForm() {
                     placeholder="j.kumul@education.gov.pg"
                     className="mt-2.5 h-11 rounded-lg border-[var(--login-line)] bg-transparent px-4 text-base text-[var(--login-ink)] shadow-none placeholder:text-[var(--login-faint)] focus-visible:border-[var(--login-action)] focus-visible:ring-[3px] focus-visible:ring-[var(--login-action-ring)]"
                   />
-                  <p className="mt-2.5 text-[0.9375rem] leading-6 text-[var(--login-muted)]">
-                    The address the platform administrator registered for you.
-                  </p>
+
                 </div>
 
                 <div className="mt-3">

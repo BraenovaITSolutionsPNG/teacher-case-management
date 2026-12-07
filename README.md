@@ -8,8 +8,8 @@ It registers and tracks teacher matters through the manual's 11-stage workflow,
 refers them to National TSC sections, escalates them as deadlines pass, and
 produces the weekly, monthly and quarterly returns the Commission requires.
 
-React 19 + Next.js 16 (App Router) + Tailwind/shadcn UI, tRPC over Next.js route
-handlers, Drizzle ORM on PostgreSQL (Supabase), Supabase Auth, S3 file storage.
+Express + Angular (MEAN target) with Supabase (PostgreSQL) for data/auth, tRPC over
+Express route handlers, Drizzle ORM, S3 file storage.
 
 ---
 

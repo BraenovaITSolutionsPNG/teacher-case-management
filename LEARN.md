@@ -48,14 +48,14 @@ documentation files against the entire application.
 
 | Layer       | Choice                                                | Where                                |
 | ----------- | ----------------------------------------------------- | ------------------------------------ |
-| Framework   | Next.js 16, App Router, React 19                      | `app/`                               |
-| API         | tRPC over a route handler                             | `server/routers.ts`, `app/api/trpc/` |
-| Client data | TanStack Query, dehydrated from the server            | `client/src/lib/trpc.ts`             |
-| Database    | PostgreSQL via Drizzle ORM                            | `server/db.ts`, `drizzle/schema.ts`  |
-| Identity    | Supabase Auth (this app holds no signing key)         | `server/_core/supabaseSession.ts`    |
-| Files       | S3 / Supabase Storage, proxied through `/files/{key}` | `server/storage.ts`                  |
-| Rules       | Pure TypeScript in `shared/`, imported by both sides  | `shared/`                            |
-| Tests       | Vitest, 257 tests across 21 files                     | `*.test.ts`                          |
+| Framework   | Express (Node) + Angular (MEAN target)                | `server/`, `client-angular/` |
+| API         | tRPC over Express                                     | `server/routers.ts`          |
+| Client data | Angular services calling tRPC                         | `client-angular/src/`        |
+| Database    | PostgreSQL via Drizzle ORM (Supabase)                 | `server/db.ts`, `drizzle/`   |
+| Identity    | Supabase Auth                                         | `server/_core/supabaseSession.ts` |
+| Files       | S3 / Supabase Storage, proxied through `/files/{key}` | `server/storage.ts`          |
+| Rules       | Pure TypeScript in `shared/`                          | `shared/`                    |
+| Tests       | Vitest                                                | `*.test.ts`                  |
 
 ---
 
