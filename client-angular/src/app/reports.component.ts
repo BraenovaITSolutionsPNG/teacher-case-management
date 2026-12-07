@@ -1,9 +1,11 @@
 import { Component, OnInit, signal } from "@angular/core";
+import { JsonPipe } from "@angular/common";
 import { TrpcService } from "./trpc.service";
 
 @Component({
   selector: "app-reports",
   standalone: true,
+  imports: [JsonPipe],
   template: `
     <main style="padding:2rem;font-family:system-ui,sans-serif;max-width:960px;margin:auto">
       <h1>Reports</h1>

@@ -23,4 +23,3 @@ export const routes: Routes = [
   { path: "guide", component: GuideComponent },
   { path: "**", component: NotFoundComponent },
 ];
-PY
