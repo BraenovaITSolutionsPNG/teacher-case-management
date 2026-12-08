@@ -1,108 +1,273 @@
 import { Component, OnInit, signal } from "@angular/core";
+import { DatePipe } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { RouterLink } from "@angular/router";
 import { TrpcService } from "./trpc.service";
+import { ROLE_VALUES, ROLE_LABELS, type Role } from "@shared/roles";
+import { can } from "@shared/access";
+import { STATUS_VALUES } from "@shared/statuses";
+
+type AdminTab = "users" | "oversight" | "audit";
 
 @Component({
   selector: "app-admin",
   standalone: true,
-  imports: [FormsModule],
-  styles: [`
-    :host { display:block; }
-    .wrap { max-width:1100px; margin:2rem auto; padding:0 1rem; font-family:system-ui,sans-serif; }
-    h1 { margin:0 0 1.5rem; }
-    .card { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:1.5rem; box-shadow:0 4px 12px rgba(0,0,0,.04); }
-    table { width:100%; border-collapse:collapse; margin-top:1rem; }
-    th,td { text-align:left; padding:.75rem; border-bottom:1px solid #e5e7eb; }
-    th { background:#f3f4f6; font-size:.85rem; text-transform:uppercase; color:#6b7280; }
-    .btn { padding:.5rem 1rem; border:none; border-radius:8px; background:#2563eb; color:#fff; cursor:pointer; font-weight:600; }
-    .btn:hover { background:#1d4ed8; }
-    .form { display:grid; gap:.75rem; margin-top:1.5rem; }
-    .form input,.form select { padding:.6rem .75rem; border:1px solid #d1d5db; border-radius:8px; width:100%; box-sizing:border-box; }
-    .err { color:#dc2626; margin-top:.75rem; }
-    .ok { color:#16a34a; margin-top:.75rem; }
-  `],
+  imports: [FormsModule, DatePipe, RouterLink],
   template: `
-    <div class="wrap">
-      <h1>Admin — Users</h1>
-      @if (loading()) { <p>Loading…</p> }
-      @if (error()) { <p class="err">{{ error() }}</p> }
-      <div class="card">
-        <button class="btn" (click)="showForm.set(!showForm())">{{ showForm() ? 'Cancel' : 'New user' }}</button>
-        @if (showForm()) {
-          <form class="form" (ngSubmit)="createUser()">
-            <input [(ngModel)]="name" name="name" placeholder="Full name" required />
-            <input [(ngModel)]="email" name="email" type="email" placeholder="Email" required />
-            <input [(ngModel)]="username" name="username" placeholder="Username (optional)" />
-            <select [(ngModel)]="role" name="role">
-              <option value="staff">staff</option>
-              <option value="assistant">assistant</option>
-              <option value="commissioner">commissioner</option>
-              <option value="admin">admin</option>
-              <option value="super_admin">super_admin</option>
-            </select>
-            <input [(ngModel)]="password" name="password" type="password" placeholder="Password (optional)" />
-            <button class="btn" type="submit">Create</button>
-          </form>
-          @if (createMsg()) { <p class="ok">{{ createMsg() }}</p> }
-          @if (createErr()) { <p class="err">{{ createErr() }}</p> }
+    <main class="page-container">
+      <h1 style="margin:0 0 .25rem;font-size:1.6rem">Administration & Oversight</h1>
+      <p style="margin:0 0 1rem;color:var(--muted);font-size:.9rem">
+        Manage officer accounts and roles, oversee all matters, and inspect the audit trail.
+      </p>
+
+      @if (error()) { <div class="alert-error">{{ error() }}</div> }
+      @if (notice()) { <div class="alert-success">{{ notice() }}</div> }
+
+      @if (stats()) {
+        <div class="grid-stats" style="margin-bottom:1rem">
+          <div class="card"><div class="stat-label">Total Users</div><div class="stat-value">{{ stats().users ?? stats().totalUsers ?? 0 }}</div></div>
+          <div class="card"><div class="stat-label">Total Cases</div><div class="stat-value">{{ stats().cases ?? stats().totalCases ?? 0 }}</div></div>
+          <div class="card"><div class="stat-label">Audit Events</div><div class="stat-value">{{ stats().events ?? stats().totalEvents ?? 0 }}</div></div>
+        </div>
+      }
+
+      <div class="tabs">
+        @if (hasCap('platform:users')) {
+          <button class="tab-btn" [class.active]="tab() === 'users'" (click)="selectTab('users')">Users & Roles</button>
         }
-        @if (users().length) {
-          <table>
-            <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+        @if (hasCap('platform:oversight')) {
+          <button class="tab-btn" [class.active]="tab() === 'oversight'" (click)="selectTab('oversight')">Case Oversight</button>
+        }
+        @if (hasCap('platform:audit')) {
+          <button class="tab-btn" [class.active]="tab() === 'audit'" (click)="selectTab('audit')">Audit Trail</button>
+        }
+      </div>
+
+      <!-- USERS TAB -->
+      @if (tab() === 'users' && hasCap('platform:users')) {
+        <div style="display:grid;grid-template-columns:1fr 340px;gap:1rem;align-items:start">
+          <section class="card" style="padding:0;overflow-x:auto">
+            <table class="data-table">
+              <thead><tr><th>Officer</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                @for (u of users(); track u.id) {
+                  <tr>
+                    <td>
+                      <div style="font-weight:600">{{ u.name }}</div>
+                      <div style="font-size:.8rem;color:var(--muted)">{{ u.email }}</div>
+                    </td>
+                    <td>
+                      <select [ngModel]="u.role" (ngModelChange)="changeRole(u.id, $event)" style="padding:.35rem;border:1px solid #d1d5db;border-radius:6px">
+                        @for (r of roles; track r) { <option [value]="r">{{ roleLabel(r) }}</option> }
+                      </select>
+                    </td>
+                    <td>
+                      <span class="badge" [class.badge-ok]="u.isActive" [class.badge-overdue]="!u.isActive">
+                        {{ u.isActive ? 'Active' : 'Inactive' }}
+                      </span>
+                    </td>
+                    <td style="display:flex;gap:.4rem;flex-wrap:wrap">
+                      <button class="btn btn-secondary btn-sm" (click)="toggleActive(u)">{{ u.isActive ? 'Deactivate' : 'Activate' }}</button>
+                      <button class="btn btn-secondary btn-sm" (click)="sendReset(u.id)">Reset Link</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+
+          <section class="card">
+            <h2 style="margin:0 0 .75rem;font-size:1.05rem">Provision Officer Account</h2>
+            <form (ngSubmit)="createUser()">
+              <div class="form-field"><label>Full Name *</label><input [(ngModel)]="newUser.name" name="uName" required /></div>
+              <div class="form-field"><label>Email *</label><input [(ngModel)]="newUser.email" name="uEmail" type="email" required /></div>
+              <div class="form-field"><label>Username (optional)</label><input [(ngModel)]="newUser.username" name="uUsername" /></div>
+              <div class="form-field">
+                <label>Role *</label>
+                <select [(ngModel)]="newUser.role" name="uRole">
+                  @for (r of roles; track r) { <option [value]="r">{{ roleLabel(r) }}</option> }
+                </select>
+              </div>
+              <div class="form-field"><label>Password (min 10 chars, optional)</label><input [(ngModel)]="newUser.password" name="uPassword" type="password" /></div>
+              <button type="submit" class="btn btn-primary">Create Account</button>
+            </form>
+          </section>
+        </div>
+      }
+
+      <!-- OVERSIGHT TAB -->
+      @if (tab() === 'oversight' && hasCap('platform:oversight')) {
+        <section class="card" style="padding:0;overflow-x:auto">
+          <table class="data-table">
+            <thead><tr><th>Case No.</th><th>Teacher</th><th>Assigned Officer</th><th>Status</th></tr></thead>
             <tbody>
-              @for (u of users(); track u.id) {
-                <tr><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.role }}</td></tr>
+              @for (c of oversightCases(); track c.id) {
+                <tr>
+                  <td><a [routerLink]="['/cases', c.id]" style="color:var(--primary);font-weight:600">{{ c.caseNumber }}</a></td>
+                  <td>{{ c.teacherName }}</td>
+                  <td>
+                    <select [ngModel]="c.assignedOfficerId" (ngModelChange)="reassignCase(c.id, $event)" style="padding:.35rem;border:1px solid #d1d5db;border-radius:6px">
+                      @for (o of officers(); track o.id) { <option [ngValue]="o.id">{{ o.name }}</option> }
+                    </select>
+                  </td>
+                  <td>
+                    <select [ngModel]="c.status" (ngModelChange)="setCaseStatus(c.id, $event)" style="padding:.35rem;border:1px solid #d1d5db;border-radius:6px">
+                      @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+                    </select>
+                  </td>
+                </tr>
               }
             </tbody>
           </table>
-        }
-      </div>
-    </div>
+        </section>
+      }
+
+      <!-- AUDIT TAB -->
+      @if (tab() === 'audit' && hasCap('platform:audit')) {
+        <section class="card" style="padding:0;overflow-x:auto">
+          <table class="data-table">
+            <thead><tr><th>When</th><th>Actor</th><th>Event</th><th>Case</th><th>Note</th></tr></thead>
+            <tbody>
+              @for (ev of auditRows(); track ev.id) {
+                <tr>
+                  <td style="white-space:nowrap;font-size:.82rem">{{ ev.createdAt | date:'dd MMM yyyy HH:mm' }}</td>
+                  <td>{{ ev.actorName }}</td>
+                  <td><span class="badge">{{ ev.eventType }}</span></td>
+                  <td>{{ ev.caseNumber || ev.caseId }}</td>
+                  <td style="font-size:.86rem">{{ ev.note }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      }
+    </main>
   `,
 })
 export class AdminComponent implements OnInit {
-  loading = signal(true);
-  error = signal<string | null>(null);
+  tab = signal<AdminTab>("users");
+  me = signal<any>(null);
+  stats = signal<any>(null);
   users = signal<any[]>([]);
-  showForm = signal(false);
-  name = "";
-  email = "";
-  username = "";
-  role = "staff";
-  password = "";
-  createMsg = signal<string | null>(null);
-  createErr = signal<string | null>(null);
+  oversightCases = signal<any[]>([]);
+  officers = signal<any[]>([]);
+  auditRows = signal<any[]>([]);
+  error = signal<string | null>(null);
+  notice = signal<string | null>(null);
+
+  roles = ROLE_VALUES;
+  statuses = STATUS_VALUES;
+  newUser = { name: "", email: "", username: "", role: "staff" as Role, password: "" };
 
   constructor(private trpc: TrpcService) {}
 
   async ngOnInit() {
-    await this.load();
+    this.me.set(await (this.trpc.client as any).auth.me.query());
+    if (this.hasCap("platform:stats")) {
+      this.stats.set(await (this.trpc.client as any).admin.stats.query().catch(() => null));
+    }
+    if (this.hasCap("platform:users")) {
+      this.selectTab("users");
+    } else if (this.hasCap("platform:oversight")) {
+      this.selectTab("oversight");
+    } else if (this.hasCap("platform:audit")) {
+      this.selectTab("audit");
+    }
   }
 
-  async load() {
-    this.loading.set(true);
+  hasCap(cap: any): boolean {
+    return can(this.me()?.role as Role, cap);
+  }
+
+  roleLabel(r: string): string {
+    return ROLE_LABELS[r as Role] ?? r;
+  }
+
+  async selectTab(t: AdminTab) {
+    this.tab.set(t);
     this.error.set(null);
-    try { this.users.set(await (this.trpc.client as any).admin.users.list.query()); }
-    catch (e: any) { this.error.set(e?.message ?? "Failed to load users"); }
-    finally { this.loading.set(false); }
+    try {
+      if (t === "users") {
+        this.users.set(await (this.trpc.client as any).admin.users.list.query());
+      } else if (t === "oversight") {
+        const [casesRes, officerRes] = await Promise.all([
+          (this.trpc.client as any).admin.cases.list.query({ limit: 50, offset: 0 }),
+          (this.trpc.client as any).admin.officers.query(),
+        ]);
+        this.oversightCases.set(casesRes?.rows ?? casesRes ?? []);
+        this.officers.set(officerRes ?? []);
+      } else if (t === "audit") {
+        const res = await (this.trpc.client as any).admin.audit.list.query({ limit: 50, offset: 0 });
+        this.auditRows.set(res?.rows ?? res ?? []);
+      }
+    } catch (e: any) {
+      this.error.set(e?.message ?? "Failed to load admin data");
+    }
   }
 
   async createUser() {
-    this.createMsg.set(null);
-    this.createErr.set(null);
+    this.error.set(null);
+    this.notice.set(null);
     try {
       await (this.trpc.client as any).admin.users.create.mutate({
-        name: this.name,
-        email: this.email,
-        username: this.username || undefined,
-        role: this.role,
-        password: this.password || undefined,
+        name: this.newUser.name.trim(),
+        email: this.newUser.email.trim(),
+        username: this.newUser.username.trim() || undefined,
+        role: this.newUser.role,
+        password: this.newUser.password.trim() || undefined,
       });
-      this.createMsg.set("User created.");
-      this.name = ""; this.email = ""; this.username = ""; this.password = "";
-      await this.load();
+      this.newUser = { name: "", email: "", username: "", role: "staff", password: "" };
+      this.notice.set("Account created.");
+      await this.selectTab("users");
     } catch (e: any) {
-      this.createErr.set(e?.message ?? "Failed to create user");
+      this.error.set(e?.message ?? "Failed to create account");
+    }
+  }
+
+  async changeRole(id: number, role: Role) {
+    try {
+      await (this.trpc.client as any).admin.users.setRole.mutate({ id, role });
+      this.notice.set("Role updated.");
+      await this.selectTab("users");
+    } catch (e: any) {
+      this.error.set(e?.message ?? "Failed to update role");
+    }
+  }
+
+  async toggleActive(u: any) {
+    try {
+      await (this.trpc.client as any).admin.users.setActive.mutate({ id: u.id, isActive: !u.isActive });
+      this.notice.set("Account status updated.");
+      await this.selectTab("users");
+    } catch (e: any) {
+      this.error.set(e?.message ?? "Failed to update status");
+    }
+  }
+
+  async sendReset(id: number) {
+    try {
+      await (this.trpc.client as any).admin.users.sendResetLink.mutate({ id });
+      this.notice.set("Password reset link generated.");
+    } catch (e: any) {
+      this.error.set(e?.message ?? "Failed to generate reset link");
+    }
+  }
+
+  async reassignCase(caseId: number, officerId: number) {
+    try {
+      await (this.trpc.client as any).admin.cases.reassign.mutate({ caseId, officerId });
+      this.notice.set("Case reassigned.");
+    } catch (e: any) {
+      this.error.set(e?.message ?? "Failed to reassign case");
+    }
+  }
+
+  async setCaseStatus(caseId: number, status: string) {
+    try {
+      await (this.trpc.client as any).admin.cases.setStatus.mutate({ caseId, status });
+      this.notice.set("Case status updated.");
+    } catch (e: any) {
+      this.error.set(e?.message ?? "Failed to update status");
     }
   }
 }
