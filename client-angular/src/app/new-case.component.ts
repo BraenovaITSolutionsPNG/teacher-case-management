@@ -8,90 +8,95 @@ import { matterTypeValues, provinceValues } from "@shared/matters";
   selector: "app-new-case",
   standalone: true,
   imports: [FormsModule, RouterLink],
+  styles: [`
+    .wrap { max-width:900px; margin:2rem auto; padding:0 1rem; font-family:system-ui,sans-serif; }
+    .hero { background:linear-gradient(135deg,#0f172a,#1e3a8a 60%,#2563eb); color:#fff; border-radius:20px; padding:2rem; margin-bottom:1.5rem; box-shadow:0 20px 40px rgba(15,23,42,.25); }
+    .hero h1 { margin:0; font-size:1.7rem; }
+    .hero p { margin:.4rem 0 0; opacity:.85; font-size:.95rem; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; padding:2rem; box-shadow:0 8px 24px rgba(15,23,42,.06); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1.25rem; }
+    .field { margin-bottom:1.25rem; }
+    .field label { display:block; font-size:.85rem; font-weight:600; color:#374151; margin-bottom:.4rem; }
+    .field input,.field select,.field textarea { width:100%; padding:.7rem .85rem; border:1px solid #d1d5db; border-radius:10px; font-size:1rem; box-sizing:border-box; font-family:inherit; }
+    .field input:focus,.field select:focus,.field textarea:focus { outline:none; border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+    .field textarea { resize:vertical; }
+    .actions { display:flex; gap:.75rem; align-items:center; margin-top:1.5rem; }
+    .btn { padding:.7rem 1.4rem; border:none; border-radius:10px; font-size:1rem; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; }
+    .btn-primary { background:#2563eb; color:#fff; }
+    .btn-primary:hover { background:#1d4ed8; }
+    .btn-primary:disabled { opacity:.5; cursor:not-allowed; }
+    .btn-secondary { background:#f1f5f9; color:#1e293b; }
+    .err { color:#dc2626; margin-top:.75rem; font-size:.9rem; }
+    .full { grid-column:1 / -1; }
+  `],
   template: `
-    <main class="page-container" style="max-width:820px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <div class="wrap">
+      <div class="hero">
         <div>
-          <h1 style="margin:0;font-size:1.6rem">Register New Teacher Matter</h1>
-          <p style="margin:.2rem 0 0;color:var(--muted);font-size:.9rem">
-            Generates a unique reference (PM / Province / Year / Seq) and logs intake.
-          </p>
+          <h1>Register New Teacher Matter</h1>
+          <p>Generates a unique reference (PM / Province / Year / Seq) and logs intake.</p>
         </div>
         <a routerLink="/cases" class="btn btn-secondary">Back to Register</a>
       </div>
 
-      <section class="card">
+      <div class="card">
         <form (ngSubmit)="submit()">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem">
-            <div class="form-field">
+          <div class="grid">
+            <div class="field">
               <label>Date Received *</label>
               <input [(ngModel)]="dateReceived" name="dateReceived" type="date" required />
             </div>
-            <div class="form-field">
+            <div class="field">
               <label>Province *</label>
               <select [(ngModel)]="province" name="province" required>
-                @for (p of provinces; track p) {
-                  <option [value]="p">{{ p }}</option>
-                }
+                @for (p of provinces; track p) { <option [value]="p">{{ p }}</option> }
               </select>
             </div>
-            <div class="form-field">
-              <label>Matter Category (3) *</label>
+            <div class="field">
+              <label>Matter Category *</label>
               <select [(ngModel)]="matterType" name="matterType" required>
-                @for (m of matterTypes; track m) {
-                  <option [value]="m">{{ m }}</option>
-                }
+                @for (m of matterTypes; track m) { <option [value]="m">{{ m }}</option> }
               </select>
             </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem">
-            <div class="form-field">
-              <label>Teacher Name *</label>
-              <input [(ngModel)]="teacherName" name="teacherName" required minlength="2" placeholder="e.g. Mary Kila" />
-            </div>
-            <div class="form-field">
-              <label>Employee Reference</label>
-              <input [(ngModel)]="employeeReference" name="employeeReference" placeholder="e.g. EMP-10429" />
-            </div>
-            <div class="form-field">
+            <div class="field">
               <label>Priority</label>
               <select [(ngModel)]="priority" name="priority">
                 <option value="normal">Normal</option>
                 <option value="urgent">Urgent</option>
               </select>
             </div>
-          </div>
-
-          <div class="form-field">
-            <label>Matter Summary *</label>
-            <textarea [(ngModel)]="matterSummary" name="matterSummary" required minlength="8" rows="4" placeholder="Describe the teacher's application, complaint, query, or request (min 8 characters)…"></textarea>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem">
-            <div class="form-field">
+            <div class="field">
+              <label>Teacher Name *</label>
+              <input [(ngModel)]="teacherName" name="teacherName" required minlength="2" placeholder="e.g. Mary Kila" />
+            </div>
+            <div class="field">
+              <label>Employee Reference</label>
+              <input [(ngModel)]="employeeReference" name="employeeReference" placeholder="e.g. EMP-10429" />
+            </div>
+            <div class="field">
               <label>Assigned Officer</label>
               <input [(ngModel)]="assignedOfficerName" name="assignedOfficerName" list="officerList" placeholder="Select or type officer name" />
               <datalist id="officerList">
-                @for (o of officers(); track o) {
-                  <option [value]="o"></option>
-                }
+                @for (o of officers(); track o) { <option [value]="o"></option> }
               </datalist>
             </div>
-            <div class="form-field">
+            <div class="field">
               <label>Due Date</label>
               <input [(ngModel)]="dueDate" name="dueDate" type="date" />
             </div>
+            <div class="field full">
+              <label>Matter Summary *</label>
+              <textarea [(ngModel)]="matterSummary" name="matterSummary" required minlength="8" rows="4" placeholder="Describe the teacher's application, complaint, query, or request…"></textarea>
+            </div>
+            <div class="field full">
+              <label>Initial Action Required</label>
+              <textarea [(ngModel)]="actionRequired" name="actionRequired" rows="2" placeholder="Record the next concrete action required before progressing beyond NEW…"></textarea>
+            </div>
           </div>
 
-          <div class="form-field">
-            <label>Initial Action Required Golden Rule)</label>
-            <textarea [(ngModel)]="actionRequired" name="actionRequired" rows="2" placeholder="Record the next concrete action required before progressing beyond NEW…"></textarea>
-          </div>
+          @if (error()) { <p class="err">{{ error() }}</p> }
 
-          @if (error()) { <div class="alert-error">{{ error() }}</div> }
-
-          <div style="display:flex;gap:.75rem;align-items:center;margin-top:1rem">
+          <div class="actions">
             <button type="submit" class="btn btn-primary" [disabled]="submitting()">
               {{ submitting() ? "Registering…" : "Register Matter" }}
             </button>
@@ -99,7 +104,7 @@ import { matterTypeValues, provinceValues } from "@shared/matters";
           </div>
         </form>
       </section>
-    </main>
+    </div>
   `,
 })
 export class NewCaseComponent implements OnInit {
@@ -126,9 +131,7 @@ export class NewCaseComponent implements OnInit {
     try {
       const list = await (this.trpc.client as any).caseManagement.officerNames.query();
       if (Array.isArray(list)) this.officers.set(list);
-    } catch {
-      // Optional autocomplete list
-    }
+    } catch {}
   }
 
   async submit() {
@@ -147,11 +150,8 @@ export class NewCaseComponent implements OnInit {
         dueDate: this.dueDate || undefined,
         priority: this.priority,
       });
-      if (created?.id) {
-        this.router.navigate(["/cases", created.id]);
-      } else {
-        this.router.navigate(["/cases"]);
-      }
+      if (created?.id) this.router.navigate(["/cases", created.id]);
+      else this.router.navigate(["/cases"]);
     } catch (e: any) {
       this.error.set(e?.message ?? "Failed to register matter");
     } finally {
