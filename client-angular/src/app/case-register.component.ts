@@ -16,7 +16,7 @@ import { escalationLabel } from "@shared/delegation";
       <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
         <div>
           <h1 style="margin:0;font-size:1.6rem">Provincial Matters Case Register</h1>
-          <p style="margin:.2rem 0 0;color:var(--muted);font-size:.9rem">Central register of all teacher matters (§1, §9, §17)</p>
+          <p style="margin:.2rem 0 0;color:var(--muted);font-size:.9rem">Central register of all teacher matters (1, 9, 17)</p>
         </div>
         <a routerLink="/new-case" class="btn btn-primary">+ Register New Matter</a>
       </div>
@@ -28,7 +28,7 @@ import { escalationLabel } from "@shared/delegation";
           <div class="card"><div class="stat-label">Open</div><div class="stat-value" style="color:var(--primary)">{{ summary().open }}</div></div>
           <div class="card"><div class="stat-label">Overdue</div><div class="stat-value" style="color:var(--danger)">{{ summary().overdue }}</div></div>
           <div class="card"><div class="stat-label">Unassigned</div><div class="stat-value">{{ summary().unassigned }}</div></div>
-          <div class="card"><div class="stat-label">Without Action (§17)</div><div class="stat-value" style="color:var(--warning)">{{ summary().withoutAction }}</div></div>
+          <div class="card"><div class="stat-label">Without Action (17)</div><div class="stat-value" style="color:var(--warning)">{{ summary().withoutAction }}</div></div>
         </div>
       }
 
@@ -40,7 +40,7 @@ import { escalationLabel } from "@shared/delegation";
             <input [(ngModel)]="search" name="search" placeholder="Case no., teacher, ref…" />
           </div>
           <div class="form-field" style="margin:0">
-            <label>Status (§10)</label>
+            <label>Status (10)</label>
             <select [(ngModel)]="status" name="status">
               <option value="">All statuses</option>
               @for (st of statuses; track st) {
@@ -49,7 +49,7 @@ import { escalationLabel } from "@shared/delegation";
             </select>
           </div>
           <div class="form-field" style="margin:0">
-            <label>Category (§3)</label>
+            <label>Category (3)</label>
             <select [(ngModel)]="matterType" name="matterType">
               <option value="">All categories</option>
               @for (m of matterTypes; track m) {

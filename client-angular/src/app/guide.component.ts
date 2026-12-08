@@ -21,7 +21,7 @@ import { STATUS_VALUES, STATUS_LABELS } from "@shared/statuses";
       </p>
 
       <section class="card" style="margin-bottom:1rem">
-        <h2 style="margin:0 0 .5rem;font-size:1.1rem">§17 The Golden Rule for Provincial Administration</h2>
+        <h2 style="margin:0 0 .5rem;font-size:1.1rem">17 The Golden Rule for Provincial Administration</h2>
         <ul style="margin:0;padding-left:1.25rem">
           @for (g of goldenRule; track g.key) {
             <li style="margin-bottom:.3rem">{{ g.text }}</li>
@@ -30,7 +30,7 @@ import { STATUS_VALUES, STATUS_LABELS } from "@shared/statuses";
       </section>
 
       <section class="card" style="margin-bottom:1rem">
-        <h2 style="margin:0 0 .5rem;font-size:1.1rem">§3 Relationship with National TSC Sections</h2>
+        <h2 style="margin:0 0 .5rem;font-size:1.1rem">3 Relationship with National TSC Sections</h2>
         <table class="data-table">
           <thead><tr><th>National Section</th><th>Primary Technical Authority</th></tr></thead>
           <tbody>
@@ -42,7 +42,7 @@ import { STATUS_VALUES, STATUS_LABELS } from "@shared/statuses";
       </section>
 
       <section class="card" style="margin-bottom:1rem">
-        <h2 style="margin:0 0 .5rem;font-size:1.1rem">§10 Standard Case Status Codes</h2>
+        <h2 style="margin:0 0 .5rem;font-size:1.1rem">10 Standard Case Status Codes</h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.5rem">
           @for (st of statuses; track st) {
             <div style="padding:.4rem .6rem;background:#f9fafb;border-radius:6px;font-size:.88rem">
@@ -54,7 +54,7 @@ import { STATUS_VALUES, STATUS_LABELS } from "@shared/statuses";
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1rem;margin-bottom:1rem">
         <section class="card">
-          <h2 style="margin:0 0 .5rem;font-size:1.1rem">§4 Roles of Provincial Matters Officers</h2>
+          <h2 style="margin:0 0 .5rem;font-size:1.1rem">4 Roles of Provincial Matters Officers</h2>
           @for (d of officerDuties; track d.key) {
             <div style="margin-bottom:.65rem">
               <strong>{{ d.label }}</strong>
@@ -66,7 +66,7 @@ import { STATUS_VALUES, STATUS_LABELS } from "@shared/statuses";
         </section>
 
         <section class="card">
-          <h2 style="margin:0 0 .5rem;font-size:1.1rem">§12 Role of the Professional Assistant</h2>
+          <h2 style="margin:0 0 .5rem;font-size:1.1rem">12 Role of the Professional Assistant</h2>
           @for (f of assistantFunctions; track f.key) {
             <div style="margin-bottom:.65rem">
               <strong>{{ f.label }}</strong>
@@ -80,7 +80,7 @@ import { STATUS_VALUES, STATUS_LABELS } from "@shared/statuses";
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1rem">
         <section class="card">
-          <h2 style="margin:0 0 .5rem;font-size:1.1rem">§5 Referral Triggers & §6 Legal Rule</h2>
+          <h2 style="margin:0 0 .5rem;font-size:1.1rem">5 Referral Triggers & 6 Legal Rule</h2>
           <p style="font-size:.86rem;color:var(--muted);margin:0 0 .5rem">
             Provincial officers must not provide their own legal opinions; any legal trigger routes to the Legal Section and requires notifying the Director.
           </p>
@@ -92,13 +92,13 @@ import { STATUS_VALUES, STATUS_LABELS } from "@shared/statuses";
         </section>
 
         <section class="card">
-          <h2 style="margin:0 0 .5rem;font-size:1.1rem">§14 Escalation Ladder & §11 File Checklist</h2>
+          <h2 style="margin:0 0 .5rem;font-size:1.1rem">14 Escalation Ladder & 11 File Checklist</h2>
           <ol style="margin:0 0 1rem;padding-left:1.25rem;font-size:.86rem">
             @for (e of escalationLevels; track e.level) {
               <li><strong>{{ e.label }}</strong> — {{ e.description }}</li>
             }
           </ol>
-          <h3 style="margin:0 0 .4rem;font-size:.95rem">§11 Required & Supporting File Items</h3>
+          <h3 style="margin:0 0 .4rem;font-size:.95rem">11 Required & Supporting File Items</h3>
           <ul style="margin:0;padding-left:1.25rem;font-size:.86rem">
             @for (dc of documentClasses; track dc.key) {
               <li>{{ dc.label }} @if (dc.requiredForClosure) { <span style="color:var(--danger)">(Required for closure)</span> }</li>

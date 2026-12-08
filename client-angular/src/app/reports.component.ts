@@ -13,7 +13,7 @@ type ReportTab = "weekly" | "monthly" | "quarterly" | "officers" | "golden";
     <main class="page-container">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
         <div>
-          <h1 style="margin:0;font-size:1.6rem">Director's Reporting Suite (§12E, §13, §17, §18)</h1>
+          <h1 style="margin:0;font-size:1.6rem">Director's Reporting Suite (12E, 13, 17, 18)</h1>
           <p style="margin:.2rem 0 0;color:var(--muted);font-size:.9rem">
             Weekly Brief, Monthly Provincial Report, Quarterly Performance, Officer Performance & Golden Rule Compliance.
           </p>
@@ -22,17 +22,17 @@ type ReportTab = "weekly" | "monthly" | "quarterly" | "officers" | "golden";
       </div>
 
       <div class="tabs">
-        <button class="tab-btn" [class.active]="tab() === 'weekly'" (click)="selectTab('weekly')">Weekly Brief (§13)</button>
-        <button class="tab-btn" [class.active]="tab() === 'monthly'" (click)="selectTab('monthly')">Monthly Report (§18.8)</button>
-        <button class="tab-btn" [class.active]="tab() === 'quarterly'" (click)="selectTab('quarterly')">Quarterly Report (§12E)</button>
-        <button class="tab-btn" [class.active]="tab() === 'officers'" (click)="selectTab('officers')">Officer Performance (§18.9)</button>
-        <button class="tab-btn" [class.active]="tab() === 'golden'" (click)="selectTab('golden')">Golden Rule (§17)</button>
+        <button class="tab-btn" [class.active]="tab() === 'weekly'" (click)="selectTab('weekly')">Weekly Brief (13)</button>
+        <button class="tab-btn" [class.active]="tab() === 'monthly'" (click)="selectTab('monthly')">Monthly Report (18.8)</button>
+        <button class="tab-btn" [class.active]="tab() === 'quarterly'" (click)="selectTab('quarterly')">Quarterly Report (12E)</button>
+        <button class="tab-btn" [class.active]="tab() === 'officers'" (click)="selectTab('officers')">Officer Performance (18.9)</button>
+        <button class="tab-btn" [class.active]="tab() === 'golden'" (click)="selectTab('golden')">Golden Rule (17)</button>
       </div>
 
       @if (loading()) { <div class="card"><p style="margin:0;color:var(--muted)">Loading report…</p></div> }
       @if (error()) { <div class="alert-error">{{ error() }}</div> }
 
-      <!-- 1. WEEKLY BRIEF (§13) -->
+      <!-- 1. WEEKLY BRIEF (13) -->
       @if (!loading() && tab() === 'weekly' && weekly()) {
         <section class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
@@ -199,14 +199,14 @@ type ReportTab = "weekly" | "monthly" | "quarterly" | "officers" | "golden";
           <table class="data-table">
             <thead>
               <tr>
-                <th>Officer (§15)</th>
+                <th>Officer (15)</th>
                 <th>Held</th>
                 <th>Open</th>
                 <th>Overdue</th>
                 <th>Overdue Rate</th>
                 <th>Closed</th>
                 <th>Escalations</th>
-                <th>Without Action (§17)</th>
+                <th>Without Action (17)</th>
                 <th>Avg Turnaround</th>
               </tr>
             </thead>
@@ -229,10 +229,10 @@ type ReportTab = "weekly" | "monthly" | "quarterly" | "officers" | "golden";
         </section>
       }
 
-      <!-- 5. GOLDEN RULE COMPLIANCE (§17) -->
+      <!-- 5. GOLDEN RULE COMPLIANCE (17) -->
       @if (!loading() && tab() === 'golden' && golden()) {
         <section class="card">
-          <h2 style="margin:0 0 .5rem;font-size:1.2rem">Golden Rule Compliance (§17)</h2>
+          <h2 style="margin:0 0 .5rem;font-size:1.2rem">Golden Rule Compliance (17)</h2>
           <p style="margin:0 0 1rem;color:var(--muted);font-size:.9rem">
             "No teacher matter should be received without being registered, no registered matter should remain without an assigned action, no referred matter should remain without follow up and no matter should be closed without a recorded outcome."
           </p>

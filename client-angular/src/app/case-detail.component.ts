@@ -70,7 +70,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
 
             @if (hasCap('matter:flag')) {
               <button class="btn btn-secondary btn-sm" (click)="toggleDirectorFlag()">
-                {{ c().decisionRequired ? "Clear Director Flag" : "Flag for Director (§12B)" }}
+                {{ c().decisionRequired ? "Clear Director Flag" : "Flag for Director (12B)" }}
               </button>
             }
           </div>
@@ -80,7 +80,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
             <div>{{ c().matterSummary }}</div>
           </div>
 
-          <!-- §15 Accountability Trail -->
+          <!-- 15 Accountability Trail -->
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem;margin-top:1rem;font-size:.84rem;color:var(--muted)">
             <div><strong>Received by:</strong> {{ c().receivedByName || '—' }}</div>
             <div><strong>Assigned officer:</strong> {{ c().assignedOfficerName || 'Unassigned' }}</div>
@@ -92,10 +92,10 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
 
         <!-- Tabs -->
         <div class="tabs">
-          <button class="tab-btn" [class.active]="tab() === 'workflow'" (click)="tab.set('workflow')">Workflow & Closure (§10, §14, §17)</button>
-          <button class="tab-btn" [class.active]="tab() === 'referrals'" (click)="tab.set('referrals')">Referrals (§5–§8, §12D) ({{ c().referrals?.length ?? 0 }})</button>
-          <button class="tab-btn" [class.active]="tab() === 'brief'" (click)="tab.set('brief')">Director Brief (§12C)</button>
-          <button class="tab-btn" [class.active]="tab() === 'files'" (click)="tab.set('files')">Case File Checklist (§11) ({{ c().documents?.length ?? 0 }})</button>
+          <button class="tab-btn" [class.active]="tab() === 'workflow'" (click)="tab.set('workflow')">Workflow & Closure (10, 14, 17)</button>
+          <button class="tab-btn" [class.active]="tab() === 'referrals'" (click)="tab.set('referrals')">Referrals (5–8, 12D) ({{ c().referrals?.length ?? 0 }})</button>
+          <button class="tab-btn" [class.active]="tab() === 'brief'" (click)="tab.set('brief')">Director Brief (12C)</button>
+          <button class="tab-btn" [class.active]="tab() === 'files'" (click)="tab.set('files')">Case File Checklist (11) ({{ c().documents?.length ?? 0 }})</button>
           <button class="tab-btn" [class.active]="tab() === 'activity'" (click)="tab.set('activity')">Activity & Notes ({{ c().events?.length ?? 0 }})</button>
         </div>
 
@@ -107,7 +107,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
               <form (ngSubmit)="saveWorkflow()">
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
                   <div class="form-field">
-                    <label>Status (§10)</label>
+                    <label>Status (10)</label>
                     <select [(ngModel)]="wf.status" name="status">
                       @for (st of statuses; track st) {
                         <option [value]="st">{{ st }} — {{ statusShort(st) }}</option>
@@ -138,7 +138,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
                 </div>
 
                 <div class="form-field">
-                  <label>Escalation Level (§14)</label>
+                  <label>Escalation Level (14)</label>
                   <select [(ngModel)]="wf.escalationLevel" name="escalationLevel">
                     @for (lvl of escalationLevels; track lvl.level) {
                       <option [ngValue]="lvl.level">{{ lvl.level }} — {{ lvl.label }}</option>
@@ -147,13 +147,13 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
                 </div>
 
                 <div class="form-field">
-                  <label>Action Required (§17 Golden Rule)</label>
+                  <label>Action Required (17 Golden Rule)</label>
                   <textarea [(ngModel)]="wf.actionRequired" name="actionRequired" rows="2" placeholder="Required before progressing beyond NEW…"></textarea>
                 </div>
 
                 <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0" />
                 <div style="font-size:.85rem;color:var(--muted);margin-bottom:.6rem">
-                  <strong>Closure fields (§17):</strong> Required when setting status to <code>RES</code> or <code>CLS</code>.
+                  <strong>Closure fields (17):</strong> Required when setting status to <code>RES</code> or <code>CLS</code>.
                 </div>
 
                 <div class="form-field">
@@ -180,7 +180,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
 
             <!-- Director Decision Panel -->
             <section class="card">
-              <h2 style="margin:0 0 .5rem;font-size:1.1rem">Director's Decision (§6, §12C)</h2>
+              <h2 style="margin:0 0 .5rem;font-size:1.1rem">Director's Decision (6, 12C)</h2>
               <p style="margin:0 0 .85rem;font-size:.86rem;color:var(--muted)">
                 Records the Commission/Director's determination and moves the matter to <code>DEC</code>.
               </p>
@@ -214,7 +214,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1rem">
             @if (hasCap('matter:refer')) {
               <section class="card">
-                <h2 style="margin:0 0 .75rem;font-size:1.1rem">Refer Matter to National Section (§5–§8)</h2>
+                <h2 style="margin:0 0 .75rem;font-size:1.1rem">Refer Matter to National Section (5–8)</h2>
                 <form (ngSubmit)="submitReferral()">
                   <div class="form-field">
                     <label>Destination National Section *</label>
@@ -226,7 +226,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
                   </div>
 
                   <div class="form-field">
-                    <label>Referral Triggers (§5 — select at least one) *</label>
+                    <label>Referral Triggers (5 — select at least one) *</label>
                     <div style="display:flex;flex-direction:column;gap:.35rem;max-height:220px;overflow-y:auto;padding:.5rem;border:1px solid var(--border);border-radius:8px">
                       @for (crit of referralCriteria; track crit.key) {
                         <label style="display:flex;align-items:flex-start;gap:.5rem;margin:0;font-weight:400;font-size:.86rem">
@@ -239,14 +239,14 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
 
                   @if (isLegalRefSelected()) {
                     <div class="form-field">
-                      <label>Director Notified (§6 mandatory for legal referrals) *</label>
+                      <label>Director Notified (6 mandatory for legal referrals) *</label>
                       <input [(ngModel)]="ref.directorNotifiedName" name="directorNotifiedName" required placeholder="Name of Director notified" />
                     </div>
                   }
 
                   @if (ref.destination === 'Industrial and General') {
                     <div style="padding:.75rem;background:#f9fafb;border:1px solid var(--border);border-radius:8px;margin-bottom:.9rem">
-                      <div style="font-weight:600;font-size:.86rem;margin-bottom:.5rem">Industrial & General Statement (§8)</div>
+                      <div style="font-weight:600;font-size:.86rem;margin-bottom:.5rem">Industrial & General Statement (8)</div>
                       <div class="form-field"><label>What the teacher is claiming *</label><textarea [(ngModel)]="ref.statementClaim" name="statementClaim" rows="2"></textarea></div>
                       <div class="form-field"><label>What the province verified *</label><textarea [(ngModel)]="ref.statementVerified" name="statementVerified" rows="2"></textarea></div>
                       <div class="form-field"><label>What remains unresolved *</label><textarea [(ngModel)]="ref.statementUnresolved" name="statementUnresolved" rows="2"></textarea></div>
@@ -260,7 +260,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
                   </div>
 
                   <div class="form-field">
-                    <label>Response Due Date (§17 Follow-up) *</label>
+                    <label>Response Due Date (17 Follow-up) *</label>
                     <input [(ngModel)]="ref.responseDueDate" name="responseDueDate" type="date" required />
                   </div>
 
@@ -270,7 +270,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
             }
 
             <section class="card">
-              <h2 style="margin:0 0 .75rem;font-size:1.1rem">Referral History & Follow-up (§12D)</h2>
+              <h2 style="margin:0 0 .75rem;font-size:1.1rem">Referral History & Follow-up (12D)</h2>
               @if (!c().referrals?.length) {
                 <p style="color:var(--muted);margin:0">No referrals recorded for this matter.</p>
               } @else {
@@ -304,10 +304,10 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
           </div>
         }
 
-        <!-- TAB 3: DIRECTOR BRIEF (§12C) -->
+        <!-- TAB 3: DIRECTOR BRIEF (12C) -->
         @if (tab() === 'brief') {
           <section class="card" style="max-width:820px">
-            <h2 style="margin:0 0 .35rem;font-size:1.1rem">Case Brief for the Director (§12C)</h2>
+            <h2 style="margin:0 0 .35rem;font-size:1.1rem">Case Brief for the Director (12C)</h2>
             <p style="margin:0 0 1rem;color:var(--muted);font-size:.88rem">
               Structured 6-part brief before presenting a matter to the Director.
               @if (c().briefPreparedByName) {
@@ -333,7 +333,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
               </div>
               <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.9rem">
                 <input type="checkbox" id="briefDecisionReq" [(ngModel)]="brief.decisionRequired" name="briefDecisionRequired" style="width:auto" />
-                <label for="briefDecisionReq" style="margin:0;font-weight:600">Flag for Director's Decision (§12B)</label>
+                <label for="briefDecisionReq" style="margin:0;font-weight:600">Flag for Director's Decision (12B)</label>
               </div>
               <div class="form-field">
                 <label>Issue Requiring Decision (What does the Director need to decide)</label>
@@ -348,11 +348,11 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
           </section>
         }
 
-        <!-- TAB 4: CASE FILE CHECKLIST (§11) -->
+        <!-- TAB 4: CASE FILE CHECKLIST (11) -->
         @if (tab() === 'files') {
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:1rem">
             <section class="card">
-              <h2 style="margin:0 0 .75rem;font-size:1.1rem">§11 Case File Checklist</h2>
+              <h2 style="margin:0 0 .75rem;font-size:1.1rem">11 Case File Checklist</h2>
               <div style="display:flex;flex-direction:column;gap:.45rem">
                 @for (dc of documentClasses; track dc.key) {
                   <div style="display:flex;justify-content:space-between;align-items:center;padding:.45rem .65rem;background:#f9fafb;border-radius:8px;font-size:.88rem">
@@ -391,7 +391,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
               <h2 style="margin:0 0 .75rem;font-size:1.1rem">Add Document / File Entry</h2>
               <form (ngSubmit)="addDocument()">
                 <div class="form-field">
-                  <label>Document Class (§11) *</label>
+                  <label>Document Class (11) *</label>
                   <select [(ngModel)]="docForm.documentClass" name="documentClass" required>
                     @for (dc of documentClasses; track dc.key) {
                       <option [value]="dc.key">{{ dc.label }}</option>
