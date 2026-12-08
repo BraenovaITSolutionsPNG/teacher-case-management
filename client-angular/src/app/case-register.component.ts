@@ -27,7 +27,8 @@ const PAGE_SIZE = 25;
     .field label { display:block; font-size:.85rem; color:#374151; font-weight:500; margin-bottom:.3rem; }
     .field input,.field select { width:100%; padding:.6rem .75rem; border:1px solid #d1d5db; border-radius:8px; font-size:.95rem; box-sizing:border-box; }
     .field input:focus,.field select:focus { outline:none; border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.15); }
-    .checkbox { display:flex; align-items:center; gap:.5rem; }
+    .checkbox { display:flex; align-items:center; gap:.5rem; padding:.6rem .75rem; border:1px solid #d1d5db; border-radius:8px; background:#fff; cursor:pointer; }
+    .checkbox input { width:16px; height:16px; accent-color:#dc2626; }
     table { width:100%; border-collapse:collapse; background:#fff; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden; box-shadow:0 4px 12px rgba(15,23,42,.04); }
     th,td { text-align:left; padding:.75rem 1rem; border-bottom:1px solid #e5e7eb; font-size:.9rem; }
     th { background:#f3f4f6; color:#6b7280; font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; }
