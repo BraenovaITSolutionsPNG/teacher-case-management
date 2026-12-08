@@ -50,7 +50,7 @@ const PAGE_SIZE = 25;
               <tr>
                 <td><a [routerLink]="['/cases', r.id]" style="color:#2563eb">{{ r.caseNumber }}</a></td>
                 <td>{{ r.title }}</td>
-                <td>{{ statusLabels[r.status as any] ?? r.status }}</td>
+                <td>{{ statusLabels[$any(r.status)] ?? r.status }}</td>
                 <td>{{ r.province }}</td>
                 <td>{{ r.matterType }}</td>
               </tr>
