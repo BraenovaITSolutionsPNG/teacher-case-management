@@ -21,7 +21,7 @@ import { STATUS_VALUES, STATUS_LABELS } from "@shared/statuses";
       </p>
 
       <section class="card" style="margin-bottom:1rem">
-        <h2 style="margin:0 0 .5rem;font-size:1.1rem">17 The Golden Rule for Provincial Administration</h2>
+        <h2 style="margin:0 0 .5rem;font-size:1.1rem"> The Golden Rule for Provincial Administration</h2>
         <ul style="margin:0;padding-left:1.25rem">
           @for (g of goldenRule; track g.key) {
             <li style="margin-bottom:.3rem">{{ g.text }}</li>

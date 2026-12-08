@@ -16,7 +16,7 @@ import { escalationLabel } from "@shared/delegation";
       <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
         <div>
           <h1 style="margin:0;font-size:1.6rem">Provincial Matters Case Register</h1>
-          <p style="margin:.2rem 0 0;color:var(--muted);font-size:.9rem">Central register of all teacher matters (1, 9, 17)</p>
+          <p style="margin:.2rem 0 0;color:var(--muted);font-size:.9rem">Central register of all teacher matters (1, 9,</p>
         </div>
         <a routerLink="/new-case" class="btn btn-primary">+ Register New Matter</a>
       </div>
@@ -28,13 +28,13 @@ import { escalationLabel } from "@shared/delegation";
           <div class="card"><div class="stat-label">Open</div><div class="stat-value" style="color:var(--primary)">{{ summary().open }}</div></div>
           <div class="card"><div class="stat-label">Overdue</div><div class="stat-value" style="color:var(--danger)">{{ summary().overdue }}</div></div>
           <div class="card"><div class="stat-label">Unassigned</div><div class="stat-value">{{ summary().unassigned }}</div></div>
-          <div class="card"><div class="stat-label">Without Action (17)</div><div class="stat-value" style="color:var(--warning)">{{ summary().withoutAction }}</div></div>
+          <div class="card"><div class="stat-label">Without Action</div><div class="stat-value" style="color:var(--warning)">{{ summary().withoutAction }}</div></div>
         </div>
       }
 
       <!-- Filters -->
       <section class="card" style="margin-bottom:1rem">
-        <form (ngSubmit)="applyFilters()" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem;align-items:end">
+        <form (ngSubmit)="applyFilters()" style="display:grid;grid-template-columns:repeat(auto-fit,minmax0px,1fr));gap:.75rem;align-items:end">
           <div class="form-field" style="margin:0">
             <label>Search</label>
             <input [(ngModel)]="search" name="search" placeholder="Case no., teacher, ref…" />

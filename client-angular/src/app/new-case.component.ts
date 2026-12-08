@@ -14,7 +14,7 @@ import { matterTypeValues, provinceValues } from "@shared/matters";
         <div>
           <h1 style="margin:0;font-size:1.6rem">Register New Teacher Matter</h1>
           <p style="margin:.2rem 0 0;color:var(--muted);font-size:.9rem">
-            Generates a unique reference (PM / Province / Year / Seq) and logs intake (1, 9, 17).
+            Generates a unique reference (PM / Province / Year / Seq) and logs intake (1, 9,.
           </p>
         </div>
         <a routerLink="/cases" class="btn btn-secondary">Back to Register</a>
@@ -85,7 +85,7 @@ import { matterTypeValues, provinceValues } from "@shared/matters";
           </div>
 
           <div class="form-field">
-            <label>Initial Action Required (17 Golden Rule)</label>
+            <label>Initial Action Required Golden Rule)</label>
             <textarea [(ngModel)]="actionRequired" name="actionRequired" rows="2" placeholder="Record the next concrete action required before progressing beyond NEW…"></textarea>
           </div>
 

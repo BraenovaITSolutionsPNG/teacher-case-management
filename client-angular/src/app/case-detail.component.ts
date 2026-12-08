@@ -81,7 +81,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
           </div>
 
           <!-- 15 Accountability Trail -->
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem;margin-top:1rem;font-size:.84rem;color:var(--muted)">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax0px,1fr));gap:.75rem;margin-top:1rem;font-size:.84rem;color:var(--muted)">
             <div><strong>Received by:</strong> {{ c().receivedByName || '—' }}</div>
             <div><strong>Assigned officer:</strong> {{ c().assignedOfficerName || 'Unassigned' }}</div>
             <div><strong>Processed by:</strong> {{ c().processedByName || '—' }}</div>
@@ -92,7 +92,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
 
         <!-- Tabs -->
         <div class="tabs">
-          <button class="tab-btn" [class.active]="tab() === 'workflow'" (click)="tab.set('workflow')">Workflow & Closure (10, 14, 17)</button>
+          <button class="tab-btn" [class.active]="tab() === 'workflow'" (click)="tab.set('workflow')">Workflow & Closure (10, 14,</button>
           <button class="tab-btn" [class.active]="tab() === 'referrals'" (click)="tab.set('referrals')">Referrals (5–8, 12D) ({{ c().referrals?.length ?? 0 }})</button>
           <button class="tab-btn" [class.active]="tab() === 'brief'" (click)="tab.set('brief')">Director Brief (12C)</button>
           <button class="tab-btn" [class.active]="tab() === 'files'" (click)="tab.set('files')">Case File Checklist (11) ({{ c().documents?.length ?? 0 }})</button>
@@ -147,13 +147,13 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
                 </div>
 
                 <div class="form-field">
-                  <label>Action Required (17 Golden Rule)</label>
+                  <label>Action Required Golden Rule)</label>
                   <textarea [(ngModel)]="wf.actionRequired" name="actionRequired" rows="2" placeholder="Required before progressing beyond NEW…"></textarea>
                 </div>
 
                 <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0" />
                 <div style="font-size:.85rem;color:var(--muted);margin-bottom:.6rem">
-                  <strong>Closure fields (17):</strong> Required when setting status to <code>RES</code> or <code>CLS</code>.
+                  <strong>Closure fields:</strong> Required when setting status to <code>RES</code> or <code>CLS</code>.
                 </div>
 
                 <div class="form-field">
@@ -260,7 +260,7 @@ type DetailTab = "workflow" | "referrals" | "brief" | "files" | "activity";
                   </div>
 
                   <div class="form-field">
-                    <label>Response Due Date (17 Follow-up) *</label>
+                    <label>Response Due Date Follow-up) *</label>
                     <input [(ngModel)]="ref.responseDueDate" name="responseDueDate" type="date" required />
                   </div>
 
