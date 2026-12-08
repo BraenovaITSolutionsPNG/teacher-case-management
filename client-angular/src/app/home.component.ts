@@ -101,10 +101,10 @@ interface DonutSegment {
               @for (m of intakeSeries(); track m.key) {
                 <div class="month-col">
                   <div class="month-bars">
-                    <div class="m-bar" [style.height.%]="barPct(m.received, maxIntake())" style="background:#2563eb" [title]="'Received: ' + m.received">
+                    <div class="m-bar" [style.height.px]="barPx(m.received, maxIntake(), 116)" style="background:#2563eb" [title]="'Received: ' + m.received">
                       @if (m.received > 0) { <span class="m-bar-val">{{ m.received }}</span> }
                     </div>
-                    <div class="m-bar" [style.height.%]="barPct(m.closed, maxIntake())" style="background:#16a34a" [title]="'Closed: ' + m.closed">
+                    <div class="m-bar" [style.height.px]="barPx(m.closed, maxIntake(), 116)" style="background:#16a34a" [title]="'Closed: ' + m.closed">
                       @if (m.closed > 0) { <span class="m-bar-val">{{ m.closed }}</span> }
                     </div>
                   </div>
@@ -404,6 +404,11 @@ export class HomeComponent implements OnInit {
   barPct(value: number, max: number): number {
     if (!max || value <= 0) return 0;
     return Math.min(100, Math.round((value / max) * 100));
+  }
+
+  barPx(value: number, max: number, maxPx: number): number {
+    if (!max || value <= 0) return 2;
+    return Math.max(4, Math.round((value / max) * maxPx));
   }
 
   statusShort(st: string): string {

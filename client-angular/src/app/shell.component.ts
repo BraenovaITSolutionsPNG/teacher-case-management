@@ -7,7 +7,7 @@ import { RouterLink, RouterOutlet } from "@angular/router";
   imports: [RouterLink, RouterOutlet],
   styles: [`
     .shell { display:grid; grid-template-columns:240px 1fr; min-height:100vh; font-family:system-ui,sans-serif; }
-    .side { background:#0f2a; color:#e2e8f0; padding:1.5rem 1rem; display:flex; flex-direction:column; gap:.25rem; }
+    .side { background:#0f172a; color:#e2e8f0; padding:1.5rem 1rem; display:flex; flex-direction:column; gap:.25rem; }
     .brand { font-size:1.1rem; font-weight:700; color:#fff; margin-bottom:1.5rem; padding-left:.5rem; }
     .side a { color:#cbd5e1; text-decoration:none; padding:.6rem .75rem; border-radius:8px; font-size:.95rem; }
     .side a:hover { background:#1e293b; color:#fff; }

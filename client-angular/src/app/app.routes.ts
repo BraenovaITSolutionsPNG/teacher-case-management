@@ -19,6 +19,7 @@ export const routes: Routes = [
     component: ShellComponent,
     children: [
       { path: "home", component: HomeComponent },
+  { path: "overview", component: HomeComponent },
       { path: "cases", component: CaseRegisterComponent },
       { path: "cases/:id", component: CaseDetailComponent },
       { path: "new-case", component: NewCaseComponent },
