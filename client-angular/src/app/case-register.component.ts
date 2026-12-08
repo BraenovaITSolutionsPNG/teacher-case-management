@@ -30,7 +30,7 @@ const PAGE_SIZE = 25;
       <div class="bar">
         <input class="search" [(ngModel)]="search" (ngModelChange)="onFilter()" placeholder="Search…" />
         <select [(ngModel)]="status" (ngModelChange)="onFilter()"><option value="">All statuses</option>
-          @for (s of statusValues; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }
+          @for (s of statusValues; track s) { <option [value]="s">{{ statusLabel(s) }}</option> }
         </select>
         <select [(ngModel)]="matterType" (ngModelChange)="onFilter()"><option value="">All matters</option>
           @for (m of matterTypes; track m) { <option [value]="m">{{ m }}</option> }
@@ -50,7 +50,7 @@ const PAGE_SIZE = 25;
               <tr>
                 <td><a [routerLink]="['/cases', r.id]" style="color:#2563eb">{{ r.caseNumber }}</a></td>
                 <td>{{ r.title }}</td>
-                <td>{{ statusLabels[$any(r.status)] ?? r.status }}</td>
+                <td>{{ statusLabel(r.status) }}</td>
                 <td>{{ r.province }}</td>
                 <td>{{ r.matterType }}</td>
               </tr>
@@ -123,6 +123,7 @@ export class CaseRegisterComponent implements OnInit {
     }
   }
 
+  statusLabel(s: string) { return (this.statusLabels as any)[s] ?? s; }
   prev() { if (this.page() > 1) { this.page.update(p => p - 1); this.load(); } }
   next() { if (this.page() < this.totalPages()) { this.page.update(p => p + 1); this.load(); } }
 }
