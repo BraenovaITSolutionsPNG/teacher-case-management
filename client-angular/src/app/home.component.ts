@@ -88,6 +88,17 @@ import { TrpcService } from "./trpc.service";
         </div>
 
         <div class="panel" style="margin-top:1.5rem">
+          <h2>Cases per month</h2>
+          @for (e of monthlyEntries(); track e[0]) {
+            <div class="barrow">
+              <div class="name">{{ e[0] }}</div>
+              <div class="bar"><div [style.width.%]="100" style="background:linear-gradient(90deg,#7c3aed,#a78bfa)"></div></div>
+              <div class="val">{{ e[1] }}</div>
+            </div>
+          }
+        </div>
+
+        <div class="panel" style="margin-top:1.5rem">
           <h2>Overdue by province</h2>
           @for (e of overdueEntries(); track e[0]) {
             <div class="prov"><span>{{ e[0] }}</span><span class="n">{{ e[1].count }} ({{ e[1].longest }}d)</span></div>
@@ -116,6 +127,7 @@ export class HomeComponent implements OnInit {
   overdueEntries = signal<[string, any][]>([]);
   maxStatus = signal(1);
   maxMatter = signal(1);
+  monthlyEntries = signal<[string, number][]>([]);
 
   constructor(private trpc: TrpcService) {}
 
@@ -134,6 +146,14 @@ export class HomeComponent implements OnInit {
       const me = Object.entries(d?.matterCounts ?? {}) as [string, number][];
       this.statusEntries.set(se);
       this.matterEntries.set(me);
+      const monthly: Record<string, number> = {};
+      for (const c of all) {
+        const d = c?.dateReceived ? new Date(c.dateReceived) : null;
+        if (!d) continue;
+        const key = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
+        monthly[key] = (monthly[key] ?? 0) + 1;
+      }
+      this.monthlyEntries.set(Object.entries(monthly).sort());
       this.overdueEntries.set(Object.entries(d?.overdueByProvince ?? {}) as [string, any][]);
       this.maxStatus.set(Math.max(1, ...se.map(e => e[1])));
       this.maxMatter.set(Math.max(1, ...me.map(e => e[1])));
