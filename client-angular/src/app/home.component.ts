@@ -1,200 +1,142 @@
 import { Component, OnInit, signal } from "@angular/core";
-import { DatePipe } from "@angular/common";
 import { RouterLink } from "@angular/router";
 import { TrpcService } from "./trpc.service";
-import { STATUS_VALUES, STATUS_SHORT, isOverdue } from "@shared/statuses";
-import { ROLE_LABELS, ROLE_TITLES, type Role } from "@shared/roles";
-import { MATTER_CATEGORIES } from "@shared/delegation";
 
 @Component({
   selector: "app-home",
   standalone: true,
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink],
+  styles: [`
+    .wrap { max-width:1240px; margin:0 auto; padding:1.5rem; font-family:system-ui,sans-serif; }
+    .hero { background:linear-gradient(135deg,#0f172a,#1e3a8a 50%,#2563eb); color:#fff; border-radius:20px; padding:2rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; box-shadow:0 20px 40px rgba(15,23,42,.25); }
+    .hero h1 { margin:0; font-size:2rem; }
+    .hero p { margin:.5rem 0 0; opacity:.85; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin-top:1.5rem; }
+    .kpi { background:#fff; border-radius:16px; padding:1.25rem; box-shadow:0 8px 24px rgba(15,23,42,.06); border:1px solid #e5e7eb; position:relative; overflow:hidden; }
+    .kpi::after { content:""; position:absolute; top:0; left:0; right:0; height:4px; background:var(--accent,#2563eb); }
+    .kpi .v { font-size:2.2rem; font-weight:800; margin-top:.25rem; }
+    .kpi .l { font-size:.85rem; color:#6b7280; text-transform:uppercase; letter-spacing:.04em; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-top:1.5rem; }
+    @media (max-width:900px){ .grid2{grid-template-columns:1fr;} }
+    .panel { background:#fff; border:1px solid #e5e7eb; border-radius:16px; padding:1.25rem; box-shadow:0 8px 24px rgba(15,23,42,.05); }
+    .panel h2 { margin:0 0 1rem; font-size:1.05rem; }
+    .barrow { display:flex; align-items:center; gap:.75rem; margin-bottom:.5rem; }
+    .barrow .name { width:140px; font-size:.85rem; color:#374151; }
+    .bar { flex:1; height:10px; background:#e5e7eb; border-radius:999px; overflow:hidden; }
+    .bar > div { height:100%; background:linear-gradient(90deg,#2563eb,#60a5fa); border-radius:999px; }
+    .barrow .val { width:40px; text-align:right; font-weight:600; font-size:.85rem; }
+    .prov { display:flex; justify-content:space-between; padding:.5rem 0; border-bottom:1px solid #f1f5f9; font-size:.9rem; }
+    .prov:last-child { border-bottom:none; }
+    .prov .n { color:#dc2626; font-weight:600; }
+    .nav { display:flex; gap:.75rem; flex-wrap:wrap; margin-top:1.5rem; }
+    .nav a { background:#fff; border:1px solid #e5e7eb; padding:.5rem .9rem; border-radius:999px; color:#1e293b; text-decoration:none; font-size:.9rem; }
+    .nav a:hover { background:#2563eb; color:#fff; border-color:#2563eb; }
+    .err { color:#dc2626; }
+  `],
   template: `
-    <main class="page-container">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem">
+    <div class="wrap">
+      <div class="hero">
         <div>
-          <h1 style="margin:0;font-size:1.65rem">Provincial Matters Overview</h1>
-          @if (me()) {
-            <p style="margin:.25rem 0 0;color:var(--muted);font-size:.92rem">
-              Signed in as <strong>{{ me().name }}</strong> — {{ roleTitle(me().role) }}
-            </p>
-          }
+          <h1>Overview</h1>
+          <p>Matters on your desk and what is falling due.</p>
         </div>
-        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-          <a routerLink="/new-case" class="btn btn-primary">+ Register Matter</a>
-          <a routerLink="/cases" class="btn btn-secondary">Case Register</a>
-          <a routerLink="/reports" class="btn btn-secondary">Reports</a>
-        </div>
+        <div style="font-size:3rem;opacity:.15">📋</div>
       </div>
 
-      @if (loading()) {
-        <div class="card"><p style="margin:0;color:var(--muted)">Loading dashboard…</p></div>
-      }
-      @if (error()) {
-        <div class="alert-error">{{ error() }}</div>
-      }
+      @if (loading()) { <p style="margin-top:2rem">Loading…</p> }
+      @if (error()) { <p class="err" style="margin-top:2rem">{{ error() }}</p> }
 
       @if (data()) {
-        <!-- Top KPI Cards -->
-        <div class="grid-stats">
-          <div class="card">
-            <div class="stat-label">Total Matters</div>
-            <div class="stat-value">{{ data().totals?.all ?? 0 }}</div>
+        <div class="kpis">
+          <div class="kpi" style="--accent:#2563eb">
+            <div class="l">Total cases</div><div class="v">{{ data().total }}</div>
           </div>
-          <div class="card">
-            <div class="stat-label">Active / Open</div>
-            <div class="stat-value" style="color:var(--primary)">{{ data().totals?.active ?? 0 }}</div>
+          <div class="kpi" style="--accent:#16a34a">
+            <div class="l">Active</div><div class="v">{{ data().active }}</div>
           </div>
-          <div class="card">
-            <div class="stat-label">Overdue</div>
-            <div class="stat-value" style="color:var(--danger)">{{ data().totals?.overdue ?? 0 }}</div>
+          <div class="kpi" style="--accent:#dc2626">
+            <div class="l">Overdue</div><div class="v">{{ data().overdue }}</div>
           </div>
-          <div class="card">
-            <div class="stat-label">Due Within 7 Days</div>
-            <div class="stat-value" style="color:var(--warning)">{{ data().totals?.dueSoon ?? 0 }}</div>
+          <div class="kpi" style="--accent:#d97706">
+            <div class="l">Due this week</div><div class="v">{{ data().dueSoon }}</div>
           </div>
         </div>
 
-        <!-- §3 Matter Categories & §10 Status Breakdown -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;margin-top:1rem">
-          <section class="card">
-            <h2 style="margin:0 0 .75rem;font-size:1.05rem">Matters by Category (§3)</h2>
-            <div style="display:flex;flex-direction:column;gap:.5rem">
-              @for (cat of categories; track cat) {
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:.45rem .6rem;background:#f9fafb;border-radius:8px">
-                  <span style="font-weight:500">{{ cat }}</span>
-                  <span class="badge">{{ data().matterCounts?.[cat] ?? 0 }}</span>
-                </div>
-              }
-            </div>
-          </section>
-
-          <section class="card">
-            <h2 style="margin:0 0 .75rem;font-size:1.05rem">Standard Status Codes (§10)</h2>
-            <div style="display:flex;flex-wrap:wrap;gap:.5rem">
-              @for (st of statuses; track st) {
-                <a
-                  [routerLink]="['/cases']"
-                  [queryParams]="{ status: st }"
-                  class="badge"
-                  style="text-decoration:none;padding:.3rem .65rem"
-                >
-                  <strong>{{ st }}</strong> · {{ statusShort(st) }} ({{ data().statusCounts?.[st] ?? 0 }})
-                </a>
-              }
-            </div>
-          </section>
-        </div>
-
-        <!-- §12B PA Monitoring & Director's Desk -->
-        @if (data().monitoring) {
-          <section class="card" style="margin-top:1rem">
-            <h2 style="margin:0 0 .75rem;font-size:1.05rem">Case Monitoring Queues (§12B)</h2>
-            <div class="grid-stats">
-              <div style="padding:.6rem;background:#f9fafb;border-radius:8px">
-                <div class="stat-label">New (NEW)</div>
-                <div style="font-size:1.3rem;font-weight:700">{{ queueLen(data().monitoring.newMatters) }}</div>
+        <div class="grid2">
+          <div class="panel">
+            <h2>Status distribution</h2>
+            @for (e of statusEntries(); track e[0]) {
+              <div class="barrow">
+                <div class="name">{{ e[0] }}</div>
+                <div class="bar"><div [style.width.%]="pct(e[1], maxStatus())"></div></div>
+                <div class="val">{{ e[1] }}</div>
               </div>
-              <div style="padding:.6rem;background:#f9fafb;border-radius:8px">
-                <div class="stat-label">Delayed / Escalated</div>
-                <div style="font-size:1.3rem;font-weight:700;color:var(--danger)">{{ queueLen(data().monitoring.delayed) }}</div>
-              </div>
-              <div style="padding:.6rem;background:#f9fafb;border-radius:8px">
-                <div class="stat-label">Legal Section</div>
-                <div style="font-size:1.3rem;font-weight:700">{{ queueLen(data().monitoring.legal) }}</div>
-              </div>
-              <div style="padding:.6rem;background:#f9fafb;border-radius:8px">
-                <div class="stat-label">Awaiting HQ Response</div>
-                <div style="font-size:1.3rem;font-weight:700">{{ queueLen(data().monitoring.awaitingResponse) }}</div>
-              </div>
-              <div style="padding:.6rem;background:#f9fafb;border-radius:8px">
-                <div class="stat-label">Director Attention</div>
-                <div style="font-size:1.3rem;font-weight:700;color:var(--primary)">{{ queueLen(data().monitoring.directorAttention) }}</div>
-              </div>
-            </div>
-          </section>
-        }
-
-        <!-- Overdue & Recent Matters -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:1rem;margin-top:1rem">
-          <section class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
-              <h2 style="margin:0;font-size:1.05rem;color:var(--danger)">Overdue Matters</h2>
-              <a routerLink="/cases" [queryParams]="{ overdueOnly: true }" style="font-size:.85rem;color:var(--primary)">View all</a>
-            </div>
-            @if (!data().overdueCases?.length) {
-              <p style="color:var(--muted);margin:0;font-size:.9rem">No overdue matters.</p>
-            } @else {
-              <table class="data-table">
-                <thead>
-                  <tr><th>Case No.</th><th>Teacher</th><th>Due</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                  @for (c of data().overdueCases; track c.id) {
-                    <tr>
-                      <td><a [routerLink]="['/cases', c.id]" style="color:var(--primary);font-weight:600">{{ c.caseNumber }}</a></td>
-                      <td>{{ c.teacherName }}<div style="font-size:.78rem;color:var(--muted)">{{ c.province }}</div></td>
-                      <td style="color:var(--danger);font-size:.85rem">{{ c.dueDate | date:'dd MMM yyyy' }}</td>
-                      <td><span class="badge badge-overdue">{{ c.status }}</span></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
             }
-          </section>
-
-          <section class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
-              <h2 style="margin:0;font-size:1.05rem">Recent Matters</h2>
-              <a routerLink="/cases" style="font-size:.85rem;color:var(--primary)">Full register</a>
-            </div>
-            @if (!data().recent?.length) {
-              <p style="color:var(--muted);margin:0;font-size:.9rem">No matters registered yet.</p>
-            } @else {
-              <table class="data-table">
-                <thead>
-                  <tr><th>Case No.</th><th>Teacher</th><th>Category</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                  @for (c of data().recent; track c.id) {
-                    <tr>
-                      <td><a [routerLink]="['/cases', c.id]" style="color:var(--primary);font-weight:600">{{ c.caseNumber }}</a></td>
-                      <td>{{ c.teacherName }}<div style="font-size:.78rem;color:var(--muted)">{{ c.province }}</div></td>
-                      <td style="font-size:.85rem">{{ c.matterType }}</td>
-                      <td>
-                        <span class="badge" [class.badge-overdue]="overdueCheck(c.status, c.dueDate)">{{ c.status }}</span>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+            @if (!statusEntries().length) { <p style="color:#9ca3af">No data</p> }
+          </div>
+          <div class="panel">
+            <h2>Matter types</h2>
+            @for (e of matterEntries(); track e[0]) {
+              <div class="barrow">
+                <div class="name">{{ e[0] }}</div>
+                <div class="bar"><div [style.width.%]="pct(e[1], maxMatter())" style="background:linear-gradient(90deg,#059669,#34d399)"></div></div>
+                <div class="val">{{ e[1] }}</div>
+              </div>
             }
-          </section>
+            @if (!matterEntries().length) { <p style="color:#9ca3af">No data</p> }
+          </div>
         </div>
+
+        <div class="panel" style="margin-top:1.5rem">
+          <h2>Overdue by province</h2>
+          @for (e of overdueEntries(); track e[0]) {
+            <div class="prov"><span>{{ e[0] }}</span><span class="n">{{ e[1].count }} ({{ e[1].longest }}d)</span></div>
+          }
+          @if (!overdueEntries().length) { <p style="color:#9ca3af">No overdue matters</p> }
+        </div>
+
+        <nav class="nav">
+          <a routerLink="/cases">Case register</a>
+          <a routerLink="/new-case">New case</a>
+          <a routerLink="/reports">Reports</a>
+          <a routerLink="/admin">Admin</a>
+          <a routerLink="/settings">Settings</a>
+          <a routerLink="/guide">Guide</a>
+        </nav>
       }
-    </main>
+    </div>
   `,
 })
 export class HomeComponent implements OnInit {
   loading = signal(true);
   error = signal<string | null>(null);
   data = signal<any>(null);
-  me = signal<any>(null);
-
-  statuses = STATUS_VALUES;
-  categories = MATTER_CATEGORIES;
+  statusEntries = signal<[string, number][]>([]);
+  matterEntries = signal<[string, number][]>([]);
+  overdueEntries = signal<[string, any][]>([]);
+  maxStatus = signal(1);
+  maxMatter = signal(1);
 
   constructor(private trpc: TrpcService) {}
 
   async ngOnInit() {
     try {
-      const [dashboard, user] = await Promise.all([
-        (this.trpc.client as any).caseManagement.dashboard.query(),
-        (this.trpc.client as any).auth.me.query(),
-      ]);
-      this.data.set(dashboard);
-      this.me.set(user);
+      const d: any = await (this.trpc.client as any).caseManagement.dashboard.query();
+      const all = d?.allCases ?? [];
+      const overdue = all.filter((c: any) => c.dueDate && new Date(c.dueDate) < new Date() && !["RES", "CLS"].includes(c.status));
+      const dueSoon = all.filter((c: any) => {
+        if (!c.dueDate || ["RES", "CLS"].includes(c.status)) return false;
+        const diff = new Date(c.dueDate).getTime() - Date.now();
+        return diff >= 0 && diff <= 7 * 24 * 60 * 60 * 1000;
+      });
+      this.data.set({ total: all.length, active: all.filter((c: any) => !["RES", "CLS"].includes(c.status)).length, overdue: overdue.length, dueSoon: dueSoon.length });
+      const se = Object.entries(d?.statusCounts ?? {}) as [string, number][];
+      const me = Object.entries(d?.matterCounts ?? {}) as [string, number][];
+      this.statusEntries.set(se);
+      this.matterEntries.set(me);
+      this.overdueEntries.set(Object.entries(d?.overdueByProvince ?? {}) as [string, any][]);
+      this.maxStatus.set(Math.max(1, ...se.map(e => e[1])));
+      this.maxMatter.set(Math.max(1, ...me.map(e => e[1])));
     } catch (e: any) {
       this.error.set(e?.message ?? "Failed to load dashboard");
     } finally {
@@ -202,21 +144,5 @@ export class HomeComponent implements OnInit {
     }
   }
 
-  statusShort(st: string): string {
-    return STATUS_SHORT[st as keyof typeof STATUS_SHORT] ?? st;
-  }
-
-  roleTitle(role: string): string {
-    return ROLE_TITLES[role as Role] ?? ROLE_LABELS[role as Role] ?? role;
-  }
-
-  overdueCheck(status: string, dueDate: any): boolean {
-    return isOverdue(status, dueDate);
-  }
-
-  queueLen(val: unknown): number {
-    if (Array.isArray(val)) return val.length;
-    if (typeof val === "number") return val;
-    return 0;
-  }
+  pct(v: number, max: number) { return max ? (v / max) * 100 : 0; }
 }
