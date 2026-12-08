@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from "@angular/core";
+import { Component, OnInit, signal, computed } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { TrpcService } from "./trpc.service";
@@ -137,6 +137,8 @@ export class CaseRegisterComponent implements OnInit {
     clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(() => { this.page.set(1); this.load(); }, 250);
   }
+
+  applyFilters() { this.page.set(1); this.load(); }
 
   statusLabel(s: string) { return (this.statusLabels as any)[s] ?? s; }
 
