@@ -444,9 +444,6 @@ function DashboardLayoutContent({
                 ⌘K
               </kbd>
             </Button>
-            <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 md:flex" aria-label="Organisation logos">
-              <OrganisationLogos markClassName="h-8 w-10" sizes="40px" width={40} height={32} />
-            </div>
           </div>
         </header>
         <main className="flex-1 p-4 sm:p-6">{children}</main>
