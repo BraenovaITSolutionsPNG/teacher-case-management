@@ -1,7 +1,4 @@
-import {
-  authenticateSupabaseRequest,
-  type AuthenticatedUser,
-} from "./supabaseSession";
+import { authenticateRequest, type AuthenticatedUser } from "./requestAuth";
 
 /**
  * The request shape the routers actually depend on.
@@ -72,27 +69,10 @@ export async function createContext(
   let refusal: string | null = null;
 
   try {
-    user = await authenticateSupabaseRequest();
+    user = await authenticateRequest(req);
   } catch (error) {
-    // Authentication is optional for public procedures, so a failure to resolve
-    // a caller is not by itself an error. It is logged rather than swallowed:
-    // a deployment with no Supabase configuration fails here on every request,
-    // and a silent `user = null` would present that as "everyone is signed out"
-    // instead of "this deployment is misconfigured".
-    console.warn(
-      "[Auth] Could not resolve the Supabase session:",
-      String(error)
-    );
-    // Kept, so the sign-in screen can say what happened instead of showing a
-    // form to somebody who has already proved who they are.
-    //
-    // `error.message` rather than `String(error)`: the latter prefixes
-    // "Error: ", which would make the pattern below never match and silently
-    // discard every refusal while still logging it. The database fault is in
-    // the pattern too, and it is the one that must not be dropped: it is the
-    // refusal an officer sees when the platform is broken rather than when they
-    // are, and showing them the sign-in form again is the misreading this whole
-    // mechanism exists to prevent.
+    // Authentication is optional for public procedures.
+    console.warn("[Auth] Could not resolve the session:", String(error));
     const message = error instanceof Error ? error.message : String(error);
     refusal =
       /^(This account has not been set up|This account has been deactivated|The platform cannot reach its database)/.test(

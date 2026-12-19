@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getDirectorDesk, getRecentlyClosed } from "./db";
-import type { Case } from "../drizzle/schema";
+import type { Case } from "./db";
 
 /**
  * The Director's desk is a pure function of the cases passed in-no database,

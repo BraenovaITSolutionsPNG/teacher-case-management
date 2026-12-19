@@ -32,9 +32,11 @@ export function OfficerInput(props: React.ComponentProps<typeof Input>) {
     <>
       <Input list={listId} {...props} />
       <datalist id={listId}>
-        {(officers.data ?? []).map(name => (
-          <option key={name} value={name} />
-        ))}
+        {(officers.data ?? [])
+          .filter((name): name is string => Boolean(name))
+          .map(name => (
+            <option key={name} value={name} />
+          ))}
       </datalist>
     </>
   );

@@ -90,7 +90,7 @@ import { toast } from "sonner";
 
 export default function CaseDetail() {
   const params = useParams<{ id: string }>();
-  const id = Number(params?.id);
+  const id = params?.id ?? "";
   const utils = trpc.useUtils();
   const { data: user } = trpc.auth.me.useQuery();
 
@@ -108,7 +108,7 @@ export default function CaseDetail() {
 
   const query = trpc.caseManagement.getById.useQuery(
     { id },
-    { enabled: Number.isInteger(id) && id > 0 }
+    { enabled: Boolean(id) }
   );
 
   const [referOpen, setReferOpen] = useState(false);
@@ -125,7 +125,7 @@ export default function CaseDetail() {
     void invalidateMatterWrites(utils, id);
   };
 
-  if (!Number.isInteger(id) || id <= 0) {
+  if (!id) {
     return (
       <DashboardLayout>
         <PageShell>
@@ -430,7 +430,7 @@ function MatterTab({
   id,
   role,
 }: {
-  id: number;
+  id: string;
   role: Parameters<typeof can>[0];
 }) {
   const utils = trpc.useUtils();
@@ -771,7 +771,7 @@ function ClosureForm({
   onCancel,
   onClosed,
 }: {
-  id: number;
+  id: string;
   target: CaseStatus;
   currentOutcome: string;
   currentDateClosed: Date | string | null;
@@ -894,7 +894,7 @@ function DecisionForm({
   id,
   currentOutcome,
 }: {
-  id: number;
+  id: string;
   currentOutcome: string;
 }) {
   const utils = trpc.useUtils();
@@ -971,9 +971,9 @@ function ActivityTab({
   canAddEvent,
   onChanged,
 }: {
-  caseId: number;
+  caseId: string;
   events: {
-    id: number;
+    id: string;
     eventType: string;
     note: string;
     actorName: string | null;
@@ -1124,7 +1124,7 @@ function ReferralsTab({
  * floor by a prop type that no longer mentioned them.
  */
 type ReferralRecord = {
-  id: number;
+  id: string;
   destination: string;
   reason: string;
   criteria: string | null;
@@ -1346,9 +1346,9 @@ function CaseFileTab({
   role,
   onChanged,
 }: {
-  caseId: number;
+  caseId: string;
   documents: {
-    id: number;
+    id: string;
     documentClass: string;
     title: string;
     note: string | null;
@@ -1444,7 +1444,7 @@ function AddDocumentForm({
   caseId,
   onDone,
 }: {
-  caseId: number;
+  caseId: string;
   onDone: () => void;
 }) {
   const [documentClass, setDocumentClass] = useState(DOCUMENT_CLASSES[0].key);
@@ -1590,9 +1590,9 @@ function DocumentRow({
   canWrite,
   onChanged,
 }: {
-  caseId: number;
+  caseId: string;
   document: {
-    id: number;
+    id: string;
     documentClass: string;
     title: string;
     note: string | null;
@@ -1722,7 +1722,7 @@ function BriefTab({
   role,
   onChanged,
 }: {
-  id: number;
+  id: string;
   role: Parameters<typeof can>[0];
   onChanged: () => void;
 }) {

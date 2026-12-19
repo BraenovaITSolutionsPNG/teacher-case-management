@@ -8,8 +8,8 @@ It registers and tracks teacher matters through the manual's 11-stage workflow,
 refers them to National TSC sections, escalates them as deadlines pass, and
 produces the weekly, monthly and quarterly returns the Commission requires.
 
-React 19 + Next.js 16 (App Router) + Tailwind/shadcn UI, tRPC over Next.js route
-handlers, Drizzle ORM on PostgreSQL (Supabase), Supabase Auth, S3 file storage.
+React 19 + Express + MongoDB (Mongoose) + Tailwind/shadcn UI, tRPC mounted on
+Express, and files/avatars stored in MongoDB.
 
 ---
 
@@ -18,31 +18,19 @@ handlers, Drizzle ORM on PostgreSQL (Supabase), Supabase Auth, S3 file storage.
 ```bash
 pnpm install
 cp .env.example .env          # then fill in the values below
-pnpm db:push                  # create the schema
-pnpm db:seed                  # create the first administrator
-pnpm dev
+pnpm build                    # build the React SPA (output: client/dist)
+pnpm start                    # Express server on port 3000 (needs MONGODB_URI)
 ```
 
-Two commands need a database you can reach and a Supabase project you hold keys
-for. Everything else is local.
+Two commands need a database you can reach: `MONGODB_URI` in `.env`, and a
+MongoDB server (a local instance or Atlas) to create the collections. The
+application creates its collections on first use.
 
-### What you need from Supabase
+### Object storage
 
 Project Settings → API:
 
-| Value              | Where it goes                                           | Secret?                     |
-| ------------------ | ------------------------------------------------------- | --------------------------- |
-| Project URL        | `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_URL`           | No-it is in every browser |
-| `anon` public key  | `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_ANON_KEY` | No-it is in every browser |
-| `service_role` key | `SUPABASE_SERVICE_ROLE_KEY`                             | **Yes**                     |
 
-Connection settings → URI, for `DATABASE_URL` and the two GitHub secrets below.
-
-> The `service_role` key bypasses row level security entirely. It must never be
-> given a `NEXT_PUBLIC_` prefix-that inlines it into the browser bundle, which
-> anyone can download. It is used for exactly three things, all administrator
-> actions: creating an account, generating a password-reset link, and setting a
-> password directly.
 
 ---
 

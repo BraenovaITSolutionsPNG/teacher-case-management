@@ -1,139 +1,152 @@
 import {
-  and,
-  desc,
-  eq,
-  ilike,
-  isNotNull,
-  lt,
-  notInArray,
-  or,
-  sql,
-  count,
-} from "drizzle-orm";
-import { CLOSED_STATUSES, isOpenStatus, isOverdue } from "../shared/statuses";
+  CLOSED_STATUSES,
+  isOpenStatus,
+  isOverdue,
+} from "../shared/statuses";
 import {
   briefNeedsDecision,
   statusAfterReferralResponse,
 } from "../shared/delegation";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { randomBytes } from "node:crypto";
+import mongoose from "mongoose";
+import type { Role } from "../shared/roles";
 import {
-  caseDocuments,
-  caseEvents,
-  cases,
-  referrals,
-  type Case,
-  type InsertCase,
-  users,
-} from "../drizzle/schema";
-import { describeTls, runtimeConnection } from "./_core/databaseConnection";
+  User as UserModel,
+  Case as CaseModel,
+  CaseEvent as CaseEventModel,
+  Referral as ReferralModel,
+  CaseDocument as CaseDocumentModel,
+  Session as SessionModel,
+} from "./models";
 
-let _db: ReturnType<typeof drizzle> | null = null;
-let _flavourChecked = false;
-
-/**
- * The server we actually reached, once per process, and how the connection to it
- * is secured.
- *
- * This used to distinguish MariaDB from MySQL 8, which mattered because a schema
- * written for one and applied to the other fails in ways that surface much later
- * and read as something else entirely. PostgreSQL has no equivalent fork to
- * guess at-there is one dialect-so the version is reported rather than
- * classified. The TLS line is the same idea from the other end, because
- * "encrypted" and "not encrypted" are otherwise the same silence.
- */
-async function logServerFlavour(db: NonNullable<ReturnType<typeof drizzle>>) {
-  if (_flavourChecked) return;
-  _flavourChecked = true;
-  try {
-    const result = await db.execute(sql`SELECT version() AS version`);
-    // node-postgres hands back a QueryResult; the rows are on `.rows`. The MySQL
-    // driver returned a bare array instead, which is why this is not one.
-    const rows = (result as unknown as { rows: { version?: string }[] }).rows;
-    const version = rows?.[0]?.version ?? "unknown";
-    console.log(
-      `[Database] Connected to PostgreSQL ${version}-${describeTls()}`
-    );
-  } catch (error) {
-    console.warn("[Database] Could not determine server version:", error);
-  }
+function dbAvailable(): boolean {
+  return mongoose.connection.readyState === 1;
 }
 
 /**
- * Said once, loudly, and about the thing that is actually wrong.
- *
- * `getDb` used to return null in silence when DATABASE_URL was unset, and every
- * caller treats null as "nothing found"-so a deployment with no database
- * answered every sign-in attempt with "that username and password do not match
- * an account", and answered it for as long as the deployment existed. The
- * message was true of the credentials and useless about the cause.
+ * Mongoose `lean()` strips the `id` virtual; the domain row shape expects a
+ * numeric `id`, so every fetched row is mapped back onto it.
  */
-let reportedMissingUrl = false;
-
-export async function getDb() {
-  if (!_db && !process.env.DATABASE_URL && !reportedMissingUrl) {
-    reportedMissingUrl = true;
-    console.error(
-      "[Database] DATABASE_URL is not set, so there is no database to read or write. Every screen that reads a matter and every sign-in will fail until it is. Set it on the deployment-not only locally."
-    );
-  }
-  if (!_db && process.env.DATABASE_URL) {
-    try {
-      // The credentials as an object rather than as the URL itself, because the
-      // TLS block a hosted database requires has nowhere to live in a URL.
-      // `runtimeConnection` rather than `databaseCredentials`: this is the request
-      // path, so it gets a pool sized for a serverless instance and a bounded
-      // wait for a connection. drizzle-kit and the scripts keep the bare
-      // credentials, which is what a migration wants.
-      _db = drizzle({ connection: runtimeConnection() });
-      await logServerFlavour(_db);
-    } catch (error) {
-      console.error("[Database] Failed to connect:", error);
-      _db = null;
-    }
-  }
-  return _db;
+function hydrateRow<T extends { _id?: unknown }>(row: T): T & { id: string } {
+  if (!row || !row._id) return row as T & { id: string };
+  return { ...row, id: String(row._id) } as T & { id: string };
 }
 
-/** Whether this process can reach a database at all. */
-export function isDatabaseConfigured() {
-  return Boolean(process.env.DATABASE_URL);
+function hydrateMany<T extends { _id?: unknown }>(
+  rows: T[]
+): (T & { id: string })[] {
+  return rows.map(hydrateRow);
 }
 
 /**
- * The user behind a Supabase session. This row becomes `ctx.user`, which the
- * client reads through `auth.me`.
- *
- * There is no longer a stored credential to strip on the way out. That strip
- * existed because a raw select would have handed the password hash to the
- * browser on every request; Supabase holds the credential in `auth.users` and
- * never discloses it, so the column is gone and the hazard went with it. See
- * server/_core/supabaseSession.ts for the lookup's place in the request path.
+ * Row shapes. The Mongoose models return these; the pure helpers below
+ * consume them.
  */
-export async function getUserByAuthUserId(authUserId: string) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const result = await db
-    .select()
-    .from(users)
-    .where(eq(users.authUserId, authUserId))
-    .limit(1);
-  return result[0];
-}
+export type Case = {
+  id: string;
+  caseNumber: string;
+  year: number;
+  province: string;
+  dateReceived: Date;
+  teacherName: string;
+  employeeReference: string | null;
+  matterType: string;
+  matterSummary: string;
+  assignedOfficerId: string | null;
+  assignedOfficerName: string | null;
+  sectionReferred: string | null;
+  dateReferred: Date | null;
+  status: string;
+  actionRequired: string | null;
+  dueDate: Date | null;
+  outcome: string | null;
+  dateClosed: Date | null;
+  priority: string;
+  escalationLevel: number;
+  briefIssue: string | null;
+  briefBackground: string | null;
+  briefActionTaken: string | null;
+  briefCurrentPosition: string | null;
+  briefIssueRequiringDecision: string | null;
+  briefRecommendation: string | null;
+  briefPreparedByName: string | null;
+  briefPreparedAt: Date | null;
+  decisionRequired: boolean;
+  referredByName: string | null;
+  dateReferredAt: Date | null;
+  createdById: string;
+  createdByName: string | null;
+  receivedByName: string | null;
+  processedByName: string | null;
+  decidedByName: string | null;
+  communicatedByName: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
-/**
- * Records that an officer was active just now.
- *
- * Split out of the session lookup because it is the one write on the
- * authentication path, and it is a write to an audit column rather than to the
- * identity. Doing it by primary key matters: an upsert here would resurrect a
- * row that had been deleted in between, on the strength of a cookie that is
- * still valid until it expires.
- */
-export async function touchLastSignedIn(id: number, at: Date): Promise<void> {
-  const db = await getDb();
-  if (!db) return;
-  await db.update(users).set({ lastSignedIn: at }).where(eq(users.id, id));
-}
+export type CaseEvent = {
+  id: string;
+  caseId: string;
+  eventType: string;
+  note: string;
+  actorId: string;
+  actorName: string | null;
+  createdAt: Date;
+};
+
+export type Referral = {
+  id: string;
+  caseId: string;
+  destination: string;
+  reason: string;
+  criteria: string | null;
+  isLegal: boolean;
+  directorNotifiedName: string | null;
+  directorNotifiedAt: Date | null;
+  referredAt: Date;
+  responseDueDate: Date | null;
+  responseReceivedAt: Date | null;
+  responseSummary: string | null;
+  statementClaim: string | null;
+  statementVerified: string | null;
+  statementUnresolved: string | null;
+  statementAdviceRequired: string | null;
+  status: string;
+  referredById: string;
+  referredByName: string | null;
+};
+
+export type CaseDocument = {
+  id: string;
+  caseId: string;
+  documentClass: string;
+  title: string;
+  fileKey: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  mimeType: string | null;
+  note: string | null;
+  loggedById: string;
+  loggedByName: string | null;
+  createdAt: Date;
+};
+
+export type User = {
+  id: string;
+  openId: string;
+  name: string | null;
+  email: string | null;
+  loginMethod: string;
+  username: string | null;
+  authUserId: string | null;
+  role: Role;
+  avatarKey: string | null;
+  passwordHash: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  lastSignedIn: Date;
+};
 
 export type CaseListFilters = {
   search?: string;
@@ -143,280 +156,162 @@ export type CaseListFilters = {
   overdueOnly?: boolean;
 };
 
-/**
- * The filter as SQL, in one place.
- *
- * Both the whole-register read and the paginated one go through here, so the two
- * cannot disagree about what a filter means. That matters more than it looks:
- * the register asks for a page of rows and a total, and if the total were
- * counted under different rules than the rows were selected under, a filtered
- * register would show "page 1 of 3" above one page of results.
- *
- * `overdueOnly` was previously applied in JavaScript after the rows came back,
- * which cannot be counted or paged at all. It is a straightforward predicate -
- * a due date in the past, on a matter that has not been finished-so it is
- * stated here against the same `CLOSED_STATUSES` the rest of the app uses, and
- * the server now does the work rather than shipping the province to do it.
- */
-function caseConditions(filters: CaseListFilters) {
-  const conditions = [];
+export type AuditFilters = {
+  search?: string;
+  eventType?: string;
+  limit?: number;
+  offset?: number;
+};
 
+function caseMatchesFilters(item: Case, filters: CaseListFilters): boolean {
   if (filters.search) {
-    // Both the reference and the teacher's name, because that is what the search
-    // box on the register offers: an officer looking for "the Kava matter" and
-    // an officer looking for a reference are looking for the same row.
-    // `ilike`, not `like`: the search box has always been case-insensitive, and
-    // it was case-insensitive for a database reason rather than an application
-    // one. MySQL's utf8mb4_unicode_ci collation made LIKE fold case on these
-    // columns for free, and PostgreSQL's LIKE is case-sensitive, so porting the
-    // query unchanged would silently narrow the search: an officer typing
-    // "kava" would stop finding the Kava matter.
-    conditions.push(
-      or(
-        ilike(cases.caseNumber, `%${filters.search}%`),
-        ilike(cases.teacherName, `%${filters.search}%`)
-      )
-    );
+    const term = filters.search.toLowerCase();
+    const ref = item.caseNumber.toLowerCase();
+    const name = item.teacherName.toLowerCase();
+    if (!ref.includes(term) && !name.includes(term)) return false;
   }
-  if (filters.status)
-    conditions.push(
-      eq(
-        cases.status,
-        filters.status as (typeof cases.status.enumValues)[number]
-      )
-    );
-  if (filters.matterType)
-    conditions.push(
-      eq(
-        cases.matterType,
-        filters.matterType as (typeof cases.matterType.enumValues)[number]
-      )
-    );
-  if (filters.province) conditions.push(eq(cases.province, filters.province));
+  if (filters.status && item.status !== filters.status) return false;
+  if (filters.matterType && item.matterType !== filters.matterType) return false;
+  if (filters.province && item.province !== filters.province) return false;
   if (filters.overdueOnly) {
-    conditions.push(
-      isNotNull(cases.dueDate),
-      lt(cases.dueDate, new Date()),
-      notInArray(cases.status, [...CLOSED_STATUSES])
-    );
+    if (["RES", "CLS"].includes(item.status)) return false;
+    if (!item.dueDate || item.dueDate >= new Date()) return false;
   }
+  return true;
+}
 
-  return conditions;
+async function fetchCases(filters: CaseListFilters = {}): Promise<Case[]> {
+  const rows = (await CaseModel.find({}).sort({ updatedAt: -1 }).lean()) as unknown as (Case & { _id?: unknown })[];
+  return hydrateMany(rows).filter(item =>
+    caseMatchesFilters(item, filters)
+  );
 }
 
 /**
- * Every matter in the provincial register. There is no per-account narrowing:
- * the manual places the whole register in front of every role that has an
- * account, and §15 requires the Director to see who received, processed,
- * referred, decided and communicated on every matter.
- *
- * This is the unpaginated read, kept for the aggregations-the dashboard, the
- * weekly brief, the quarterly and compliance reports-which need every row to
- * count over. The register itself uses `listCasesPage`.
+ * Every matter in the provincial register.
  */
-export async function listCases(filters: CaseListFilters = {}) {
-  const db = await getDb();
-  if (!db) return [];
-
-  const conditions = caseConditions(filters);
-  return db
-    .select()
-    .from(cases)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(cases.updatedAt));
+export async function listCases(filters: CaseListFilters = {}): Promise<Case[]> {
+  if (!dbAvailable()) return [];
+  return fetchCases(filters);
 }
 
-/**
- * One page of the register, and how many matters the filter matched in total.
- *
- * The total is counted rather than derived from the page, because a register that
- * has been paged can no longer tell how many it holds. It is counted under the
- * same `caseConditions` the rows are selected under, so the two cannot disagree.
- *
- * Ordering is by when the matter was last touched rather than by its reference,
- * which is what makes the register usable while it is being worked: the matter
- * somebody has just acted on moves to the top. It is also why a page boundary
- * can move under the officer, and the one thing that makes it stable is that
- * `updatedAt` is written on every change to the matter.
- */
 export async function listCasesPage(
   filters: CaseListFilters = {},
   page: { limit: number; offset: number } = { limit: 25, offset: 0 }
-): Promise<{ rows: (typeof cases.$inferSelect)[]; total: number }> {
-  const db = await getDb();
-  if (!db) return { rows: [], total: 0 };
-
-  const where = caseConditions(filters);
-  const predicate = where.length ? and(...where) : undefined;
-
-  const [rows, counted] = await Promise.all([
-    db
-      .select()
-      .from(cases)
-      .where(predicate)
-      .orderBy(desc(cases.updatedAt))
-      .limit(page.limit)
-      .offset(page.offset),
-    db.select({ value: count() }).from(cases).where(predicate),
-  ]);
-
-  return { rows, total: Number(counted[0]?.value ?? 0) };
-}
-
-/**
- * The figures across the whole register, not the filtered page.
- *
- * The register answers two different questions and used to answer both with the
- * same list. The table shows what the officer filtered to; the figures above it
- * answer "how is the province doing", which is why they are counted over every
- * matter. A register showing zero overdue matters while the filter happens to
- * hide an overdue province is misleading, and the filter chips already say which
- * filters are applied.
- *
- * Counting happens in the database rather than in the browser, which is the whole
- * point of the register being paged: these five numbers used to be produced by
- * receiving every matter in the province and counting them there. They now cost
- * one aggregate pass, whatever the register holds.
- *
- * The rules are the shared ones, restated as SQL because that is what a count
- * has to be. `open`, `overdue` and `unassigned` all turn on the same
- * `CLOSED_STATUSES` the rest of the app reads, so a status added there moves all
- * three together; `withoutAction` is the Golden Rule's own test, an open matter
- * with no action recorded against it.
- */
-export async function summariseCases() {
-  const db = await getDb();
-  if (!db) {
-    return { total: 0, open: 0, overdue: 0, unassigned: 0, withoutAction: 0 };
-  }
-
-  // One fragment, reused by all four conditional counts, so "not finished" is
-  // spelled the same way every time it appears.
-  const stillOpen = sql`${cases.status} not in (${sql.join(
-    CLOSED_STATUSES.map(status => sql`${status}`),
-    sql`, `
-  )})`;
-  const now = new Date();
-
-  const [row] = await db
-    .select({
-      total: count(),
-      open: sql<number>`sum(case when ${stillOpen} then 1 else 0 end)`,
-      overdue: sql<number>`sum(case when ${cases.dueDate} is not null and ${cases.dueDate} < ${now} and ${stillOpen} then 1 else 0 end)`,
-      unassigned: sql<number>`sum(case when (${cases.assignedOfficerName} is null or ${cases.assignedOfficerName} = '') and ${stillOpen} then 1 else 0 end)`,
-      withoutAction: sql<number>`sum(case when (${cases.actionRequired} is null or trim(${cases.actionRequired}) = '') and ${stillOpen} then 1 else 0 end)`,
-    })
-    .from(cases);
-
+): Promise<{ rows: Case[]; total: number }> {
+  if (!dbAvailable()) return { rows: [], total: 0 };
+  const all = await fetchCases(filters);
   return {
-    total: Number(row?.total ?? 0),
-    open: Number(row?.open ?? 0),
-    overdue: Number(row?.overdue ?? 0),
-    unassigned: Number(row?.unassigned ?? 0),
-    withoutAction: Number(row?.withoutAction ?? 0),
+    rows: all.slice(page.offset, page.offset + page.limit),
+    total: all.length,
   };
 }
 
-export async function getCaseById(id: number) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const [caseRows, eventRows, referralRows, documentRows] = await Promise.all([
-    db.select().from(cases).where(eq(cases.id, id)).limit(1),
-    db
-      .select()
-      .from(caseEvents)
-      .where(eq(caseEvents.caseId, id))
-      .orderBy(desc(caseEvents.createdAt)),
-    db
-      .select()
-      .from(referrals)
-      .where(eq(referrals.caseId, id))
-      .orderBy(desc(referrals.referredAt)),
-    db
-      .select()
-      .from(caseDocuments)
-      .where(eq(caseDocuments.caseId, id))
-      .orderBy(desc(caseDocuments.createdAt)),
-  ]);
-  if (!caseRows[0]) return undefined;
+export async function summariseCases() {
+  if (!dbAvailable()) return ({ total: 0, open: 0, overdue: 0, unassigned: 0, withoutAction: 0 });
+  const all = await listCases();
+  const total = all.length;
+  const open = all.filter(item => isOpenStatus(item.status));
   return {
-    ...caseRows[0],
-    events: eventRows,
-    referrals: referralRows,
-    documents: documentRows,
+    total,
+    open: open.length,
+    overdue: all.filter(item => isOverdue(item.status, item.dueDate)).length,
+    unassigned: all.filter(
+      item =>
+        (item.assignedOfficerName === null ||
+          item.assignedOfficerName === undefined ||
+          item.assignedOfficerName === "") &&
+        isOpenStatus(item.status)
+    ).length,
+    withoutAction: all.filter(
+      item =>
+        (item.actionRequired === null ||
+          item.actionRequired === undefined ||
+          item.actionRequired.trim() === "") &&
+        isOpenStatus(item.status)
+    ).length,
+  };
+}
+
+export async function getCaseById(id: string | number) {
+  id = String(id);
+  if (!dbAvailable()) return undefined;
+  const rows = await Promise.all([
+    CaseModel.findById(id).lean(),
+    CaseEventModel.find({ caseId: id }).sort({ createdAt: -1 }).lean(),
+    ReferralModel.find({ caseId: id }).sort({ referredAt: -1 }).lean(),
+    CaseDocumentModel.find({ caseId: id }).sort({ createdAt: -1 }).lean(),
+  ]);
+  const item = rows[0] as Case | null;
+  if (!item) return undefined;
+  const hydratedItem = hydrateRow(item as unknown as Case & { _id?: unknown }) as Case & { id: number };
+  return {
+    ...hydratedItem,
+    events: hydrateMany(rows[1] as unknown as (CaseEvent & { _id?: unknown })[]),
+    referrals: hydrateMany(rows[2] as unknown as (Referral & { _id?: unknown })[]),
+    documents: hydrateMany(rows[3] as unknown as (CaseDocument & { _id?: unknown })[]),
   };
 }
 
 export async function getCaseByNumber(caseNumber: string) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const result = await db
-    .select()
-    .from(cases)
-    .where(eq(cases.caseNumber, caseNumber))
-    .limit(1);
-  return result[0];
+  const row = await CaseModel.findOne({ caseNumber }).lean();
+  return row ? hydrateRow(row as unknown as Case & { _id?: unknown }) : undefined;
 }
 
 export async function createCase(
-  input: Omit<InsertCase, "caseNumber" | "year"> & {
+  input: {
+    [K in Exclude<
+      keyof Case,
+      "id" | "caseNumber" | "year" | "province" | "dateReceived"
+    >]?: Case[K];
+  } & {
     province: string;
     dateReceived: Date;
   }
 ) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
   const year = input.dateReceived.getUTCFullYear();
   const provinceCode = input.province.toUpperCase().replace(/\s+/g, "-");
   const prefix = `PM/${provinceCode}/${year}/`;
-  const existing = await db
-    .select({ caseNumber: cases.caseNumber })
-    .from(cases)
-    .where(ilike(cases.caseNumber, `${prefix}%`));
-  // §1: PM/NCD/2026/00001-five sequential digits. Derive the next number from
-  // the highest existing one rather than the row count, so a deleted matter
-  // never causes a collision with the unique caseNumber constraint.
-  //
-  // `ilike` rather than `like` because the province code is upper-cased but a
-  // matter numbered before that convention settled may hold a lower-case
-  // province, and missing one would hand the next matter a duplicate prefix and
-  // then a unique-constraint failure on caseNumber.
-  const highest = existing.reduce((max, row) => {
+  const existing = await CaseModel.find({}).lean();
+  const rows = existing as unknown as { caseNumber: string }[];
+  const highest = rows.reduce((max, row) => {
+    if (!row.caseNumber.startsWith(prefix)) return max;
     const sequence = Number.parseInt(row.caseNumber.slice(prefix.length), 10);
     return Number.isFinite(sequence) && sequence > max ? sequence : max;
   }, 0);
   const caseNumber = `${prefix}${String(highest + 1).padStart(5, "0")}`;
-  await db.insert(cases).values({ ...input, year, caseNumber });
+  const created = await CaseModel.create({
+    ...input,
+    year,
+    caseNumber,
+  });
   return getCaseByNumber(caseNumber);
 }
 
-export async function updateCase(id: number, updates: Partial<InsertCase>) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
+export async function updateCase(id: string | number, updates: Partial<Case>) {
+  id = String(id);
   const sanitized = Object.fromEntries(
     Object.entries(updates).filter(([, value]) => value !== undefined)
   );
   if (Object.keys(sanitized).length) {
-    await db.update(cases).set(sanitized).where(eq(cases.id, id));
+    await CaseModel.updateOne({ _id: id }, sanitized);
   }
   return getCaseById(id);
 }
 
 export async function addCaseEvent(input: {
-  caseId: number;
+  caseId: string;
   eventType: string;
   note: string;
-  actorId: number;
+  actorId: string;
   actorName?: string | null;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.insert(caseEvents).values(input);
+  await CaseEventModel.create(input);
   return getCaseById(input.caseId);
 }
 
 export async function createReferral(input: {
-  caseId: number;
+  caseId: string;
   destination: string;
   reason: string;
   criteria?: string[];
@@ -427,13 +322,11 @@ export async function createReferral(input: {
   statementVerified?: string | null;
   statementUnresolved?: string | null;
   statementAdviceRequired?: string | null;
-  referredById: number;
+  referredById: string;
   referredByName?: string | null;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
   const now = new Date();
-  await db.insert(referrals).values({
+  await ReferralModel.create({
     caseId: input.caseId,
     destination: input.destination,
     reason: input.reason,
@@ -446,26 +339,21 @@ export async function createReferral(input: {
     statementVerified: input.statementVerified ?? null,
     statementUnresolved: input.statementUnresolved ?? null,
     statementAdviceRequired: input.statementAdviceRequired ?? null,
-    referredById: input.referredById,
-    referredByName: input.referredByName,
     referredAt: now,
   });
   // §6: a legal matter goes to the Legal Section, everything else to REF.
   const nextStatus = input.isLegal ? "LEG" : "REF";
-  await db
-    .update(cases)
-    .set({
-      status: nextStatus,
-      sectionReferred: input.destination,
-      dateReferred: now,
-      referredByName: input.referredByName ?? null,
-      dateReferredAt: now,
-      // §14 leaving the province escalates to the National Section (level 3);
-      // a legal matter also sits with the Legal Section (level 6).
-      escalationLevel: input.isLegal ? 6 : 3,
-    })
-    .where(eq(cases.id, input.caseId));
-  await db.insert(caseEvents).values({
+  await CaseModel.updateOne({ _id: input.caseId }, {
+    status: nextStatus,
+    sectionReferred: input.destination,
+    dateReferred: now,
+    referredByName: input.referredByName ?? null,
+    dateReferredAt: now,
+    // §14 leaving the province escalates to the National Section (level 3);
+    // a legal matter also sits with the Legal Section (level 6).
+    escalationLevel: input.isLegal ? 6 : 3,
+  });
+  await CaseEventModel.create({
     caseId: input.caseId,
     eventType: input.isLegal ? "legal_referral" : "referral",
     note: `Referred to ${input.destination}: ${input.reason}`,
@@ -477,7 +365,7 @@ export async function createReferral(input: {
 
 /** §11 log a document against a matter's case file. */
 export async function addCaseDocument(input: {
-  caseId: number;
+  caseId: string;
   documentClass: string;
   title: string;
   note?: string | null;
@@ -485,12 +373,10 @@ export async function addCaseDocument(input: {
   fileName?: string | null;
   fileSize?: number | null;
   mimeType?: string | null;
-  loggedById: number;
+  loggedById: string;
   loggedByName?: string | null;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.insert(caseDocuments).values({
+  await CaseDocumentModel.create({
     caseId: input.caseId,
     documentClass: input.documentClass,
     title: input.title,
@@ -502,7 +388,7 @@ export async function addCaseDocument(input: {
     loggedById: input.loggedById,
     loggedByName: input.loggedByName,
   });
-  await db.insert(caseEvents).values({
+  await CaseEventModel.create({
     caseId: input.caseId,
     eventType: "document",
     note: `Case file updated: ${input.title} (${input.documentClass})`,
@@ -514,105 +400,56 @@ export async function addCaseDocument(input: {
 
 /**
  * Remove a document from a matter's case file, and record that it happened.
- *
- * Returns null when the document is not on the named matter, so the caller can
- * answer with a not-found rather than a server error-and so the distinction
- * between "does not exist" and "exists but you may not have it" is not lost in
- * a thrown string.
- *
- * Three things this has to get right, because a case file is an accountable
- * record rather than a scratchpad:
- *
- * -The delete is scoped to the matter as well as the row. Without that, the
- *    caseId in the request is decorative: it is only used to re-read the case
- *    afterwards, so a caller could name one matter and delete a document from
- *    another.
- * -The removal is written to the activity timeline. Deleting the row alone
- *    would erase the only trace that the file was ever on the matter, which is
- *    precisely the audit trail §15 requires.
- * -The storage key is returned so the caller can remove the object itself; the
- *    database does not reach into the object store.
  */
 export async function deleteCaseDocument(input: {
-  id: number;
-  caseId: number;
-  actorId: number;
+  id: string;
+  caseId: string;
+  actorId: string;
   actorName?: string | null;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-
-  const scoped = and(
-    eq(caseDocuments.id, input.id),
-    eq(caseDocuments.caseId, input.caseId)
-  );
-  const [existing] = await db
-    .select()
-    .from(caseDocuments)
-    .where(scoped)
-    .limit(1);
+  const existing = await CaseDocumentModel.findOne({
+    _id: input.id,
+    caseId: input.caseId,
+  }).lean();
   if (!existing) return null;
 
-  await db.delete(caseDocuments).where(scoped);
-  await db.insert(caseEvents).values({
+  await CaseDocumentModel.deleteOne({ _id: input.id });
+  await CaseEventModel.create({
     caseId: input.caseId,
     eventType: "document",
-    note: `Case file: removed ${existing.title} (${existing.documentClass})${
-      existing.fileName ? `-${existing.fileName}` : ""
-    }`,
+    note: `Case file: removed ${(existing as unknown as CaseDocument).title} (${(existing as unknown as CaseDocument).documentClass})${(existing as unknown as CaseDocument).fileName ? `-${(existing as unknown as CaseDocument).fileName}` : ""}`,
     actorId: input.actorId,
     actorName: input.actorName,
   });
 
   return {
-    fileKey: existing.fileKey,
+    fileKey: (existing as unknown as CaseDocument).fileKey,
     case: await getCaseById(input.caseId),
   };
 }
 
 /** §12D follow-up: record the National Section's response to a referral. */
 export async function recordReferralResponse(input: {
-  referralId: number;
+  referralId: string;
   responseSummary: string;
   responseReceivedAt?: Date | null;
-  /**
-   * The officer recording the response, who is not necessarily the officer who
-   * made the referral. §12D gives the follow-up duty to the office, and the
-   * officer discharging it is the one the accountability trail has to name.
-   */
-  recordedById: number;
+  recordedById: string;
   recordedByName?: string | null;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  const existing = await db
-    .select()
-    .from(referrals)
-    .where(eq(referrals.id, input.referralId))
-    .limit(1);
-  const referral = existing[0];
+  const existing = await ReferralModel.findById(input.referralId).lean();
+  const referral = existing as Referral | null;
   if (!referral) throw new Error("Referral not found");
   const receivedAt = input.responseReceivedAt ?? new Date();
-  await db
-    .update(referrals)
-    .set({
+  await ReferralModel.updateOne(
+    { _id: input.referralId },
+    {
       responseSummary: input.responseSummary,
       responseReceivedAt: receivedAt,
       status: "received",
-    })
-    .where(eq(referrals.id, input.referralId));
-  // §12D: "keep the matter moving." A response means the matter is no longer with
-  // the National Section, so it must leave the REF/LEG/AV statuses instead of
-  // sitting on them: otherwise the legal-matters list, the Director's weekly
-  // brief and the §17 follow-up check all still count an answered matter as
-  // outstanding. §10's next provincial status is ACT-action being implemented-on
-  // the advice just received. ACT is outside the awaiting-response set, so the
-  // follow-up clock stops here.
-  //
-  // ACT is not exempt from the Golden Rule's "no registered matter without an
-  // assigned action", so this preserves any action already on the matter and
-  // only supplies a default when the field is blank-rather than leaving the
-  // matter in a violation that the register would then have to explain.
+    }
+  );
+  // §12D: "keep the matter moving." A response means the matter is no longer
+  // with the National Section, so it must leave the REF/LEG/AV statuses.
   const before = await getCaseById(referral.caseId);
   const resume = before ? statusAfterReferralResponse(before.status) : null;
   if (resume && before?.status !== resume) {
@@ -624,20 +461,16 @@ export async function recordReferralResponse(input: {
       actionRequired: nextAction,
     });
   }
-  await db.insert(caseEvents).values({
+  await CaseEventModel.create({
     caseId: referral.caseId,
     eventType: "advice_received",
     note: `Advice received from ${referral.destination}: ${input.responseSummary}`,
-    // The acting officer, not the referral's author. Taking these from the
-    // referral credited whoever sent the matter to the National Section with the
-    // response that came back, so the trail named the wrong person for the one
-    // step §12D exists to keep on the record.
+    // The acting officer, not the referral's author.
     actorId: input.recordedById,
     actorName: input.recordedByName ?? referral.referredByName,
   });
   return getCaseById(referral.caseId);
 }
-
 export async function getDashboardData() {
   const allCases = await listCases();
   const monitoring = await getCaseMonitoring(allCases);
@@ -730,10 +563,8 @@ async function getCaseMonitoring(allCases: Case[]) {
   // A pending referral is a National Section that has not answered. The manual's
   // example is "Referred to Legal on 10 September-advice outstanding", so the
   // age of the referral is what matters, not the age of the matter.
-  const db = await getDb();
-  if (!db) return null;
-  const allReferrals = await db.select().from(referrals);
-  const pendingByCase = new Map<number, (typeof allReferrals)[number][]>();
+  const allReferrals = (await ReferralModel.find({}).lean()) as unknown as Referral[];
+  const pendingByCase = new Map<string, Referral[]>();
   for (const referral of allReferrals) {
     if (referral.status !== "pending") continue;
     const list = pendingByCase.get(referral.caseId) ?? [];
@@ -1099,127 +930,12 @@ function median(values: number[]) {
     : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
+
 // ---------------------------------------------------------------------------
 // Platform oversight (super admin)
-//
-// These operate across the whole register rather than one officer's caseload.
-// Reads are computed in JS after fetching, matching the existing style above
-// and keeping the aggregation rules in one place.
 // ---------------------------------------------------------------------------
 
-/**
- * Accounts for the administration screen.
- *
- * The row is spread whole onto the way out, and that is safe only because the
- * stored credential is gone: Supabase holds it and never discloses it, so
- * `passwordHash` is no longer a column (migration `0001_supabase_auth.sql`).
- * There is therefore nothing secret to strip here-the comment this replaces
- * described a `select *` that would have shipped password hashes, which was
- * true of the code before Supabase and is not true of the code now. Should a
- * credential column ever be added back, this is the place that has to project
- * the fields explicitly instead of spreading the row.
- *
- * `isProvisioned` is added below rather than read from a hash's presence: the
- * `authUserId` column is the sign-inable state.
- */
-export async function listUsers() {
-  const db = await getDb();
-  if (!db) return [];
-  const rows = await db.select().from(users).orderBy(users.role, users.name);
-  const references = await getUserReferenceCounts();
-  return rows.map(row => ({
-    ...row,
-    // Whether this officer can sign in at all, for the admin screen. Reads
-    // `authUserId` rather than a stored hash: the column is the sign-inable
-    // state, and a hash's presence was never evidence of anything but that
-    // one had been set.
-    isProvisioned: Boolean(row.authUserId),
-    references: references.get(row.id) ?? NO_REFERENCES,
-  }));
-}
-
-/** True when the username is already taken by another account. */
-export async function usernameTaken(
-  username: string,
-  exceptId?: number
-): Promise<boolean> {
-  const db = await getDb();
-  if (!db) return false;
-  const rows = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.username, username.trim().toLowerCase()));
-  return rows.some(row => row.id !== exceptId);
-}
-
-/**
- * Everything that would be left dangling by removing an account.
- *
- * There are no foreign keys on these columns, so a delete would not fail-it
- * would quietly strip a person out of the accountability trail, and §15 requires
- * that "every office handling a matter should be identifiable". The admin screen
- * shows these counts and the delete mutation refuses when they are non-zero, so
- * removing someone from the register is never a silent one-way door.
- */
-export async function getUserReferences(id: number) {
-  const db = await getDb();
-  if (!db) {
-    return {
-      casesCreated: 0,
-      casesAssigned: 0,
-      events: 0,
-      referrals: 0,
-      documents: 0,
-      total: 0,
-    };
-  }
-  // Named distinctly from the imported tables: a local called `referrals`
-  // shadows the schema import and silently becomes an implicit any.
-  const [created, assigned, actor, referred, filed] = await Promise.all([
-    countRows(
-      db.select({ id: cases.id }).from(cases).where(eq(cases.createdById, id))
-    ),
-    countRows(
-      db
-        .select({ id: cases.id })
-        .from(cases)
-        .where(eq(cases.assignedOfficerId, id))
-    ),
-    countRows(
-      db
-        .select({ id: caseEvents.id })
-        .from(caseEvents)
-        .where(eq(caseEvents.actorId, id))
-    ),
-    countRows(
-      db
-        .select({ id: referrals.id })
-        .from(referrals)
-        .where(eq(referrals.referredById, id))
-    ),
-    countRows(
-      db
-        .select({ id: caseDocuments.id })
-        .from(caseDocuments)
-        .where(eq(caseDocuments.loggedById, id))
-    ),
-  ]);
-  return {
-    casesCreated: created,
-    casesAssigned: assigned,
-    events: actor,
-    referrals: referred,
-    documents: filed,
-    total: created + assigned + actor + referred + filed,
-  };
-}
-
-async function countRows(query: Promise<{ id: number }[]>) {
-  return (await query).length;
-}
-
-/** What removing an account would leave behind, per officer. */
-type UserReferenceCounts = {
+export type UserReferenceCounts = {
   casesCreated: number;
   casesAssigned: number;
   events: number;
@@ -1237,92 +953,85 @@ const NO_REFERENCES: UserReferenceCounts = {
   total: 0,
 };
 
-/**
- * The same counts `getUserReferences` returns, for every account, in one query
- * per table instead of five per officer.
- *
- * `listUsers` used to call `getUserReferences` once per row, and each of those
- * issued five queries of its own-so the administration screen asked the
- * database thirty-one questions to draw one table, and asked all thirty at once
- * because the per-row work was a `Promise.all`. That is what exhausted the
- * server's connections: the failure is `EMAXCONN`, PostgreSQL refusing the
- * 201st client, and it arrives as a screen that never stops loading rather than
- * as anything naming a limit. Six accounts were enough to trip it on a
- * serverless deployment, where every instance brings its own pool.
- *
- * Grouping by officer collapses the same work into five queries that each
- * return one row per officer that has references, and an officer with none
- * simply has no entry-which is why the caller falls back to `NO_REFERENCES`
- * rather than expecting a zero row.
- *
- * `count()` rather than counting fetched rows in JavaScript, which is what
- * `countRows` does for the single-officer case. The difference is the whole
- * point here: the register is small now and is not going to stay small, and
- * this reads a number per group instead of every matching row.
- */
-async function getUserReferenceCounts(): Promise<
-  Map<number, UserReferenceCounts>
-> {
-  const db = await getDb();
-  const counts = new Map<number, UserReferenceCounts>();
-  if (!db) return counts;
+export async function listUsers() {
+  if (!dbAvailable()) return [];
+  const rows = hydrateMany((await UserModel.find({}).sort({ role: 1, name: 1 }).lean()) as unknown as (User & { _id?: unknown })[]);
+  const references = await getUserReferenceCounts();
+  return rows.map(row => ({
+    ...row,
+    isProvisioned: Boolean(row.authUserId || row.passwordHash),
+    references: references.get(row.id) ?? NO_REFERENCES,
+  }));
+}
 
-  // `owner` is the officer the row hangs off and `total` how many hang off it.
-  // The id comes back as a string through some drivers, so it is coerced rather
-  // than trusted to be a number: a Map keyed by "781" would silently answer zero
-  // for the officer whose id is 781.
-  const groupByOwner = (rows: { owner: unknown; total: unknown }[]) => {
-    const map = new Map<number, number>();
-    for (const row of rows) map.set(Number(row.owner), Number(row.total));
+/** True when the username is already taken by another account. */
+export async function usernameTaken(
+  username: string,
+  exceptId?: string | number
+): Promise<boolean> {
+  if (!dbAvailable()) return false;
+  const rows = hydrateMany((await UserModel.find({ username: username.trim().toLowerCase() }).lean()) as unknown as (User & { _id?: unknown })[]);
+  return rows.some(row => row.id !== exceptId);
+}
+
+/**
+ * Everything that would be left dangling by removing an account.
+ */
+export async function getUserReferences(id: string | number) {
+  id = String(id);
+  if (!dbAvailable()) return {
+    casesCreated: 0,
+    casesAssigned: 0,
+    events: 0,
+    referrals: 0,
+    documents: 0,
+    total: 0,
+  };
+  const [created, assigned, actor, referred, filed] = await Promise.all([
+    CaseModel.countDocuments({ createdById: id }),
+    CaseModel.countDocuments({ assignedOfficerId: id }),
+    CaseEventModel.countDocuments({ actorId: id }),
+    ReferralModel.countDocuments({ referredById: id }),
+    CaseDocumentModel.countDocuments({ loggedById: id }),
+  ]);
+  return {
+    casesCreated: created,
+    casesAssigned: assigned,
+    events: actor,
+    referrals: referred,
+    documents: filed,
+    total: created + assigned + actor + referred + filed,
+  };
+}
+
+/** The same counts, grouped by officer. */
+async function getUserReferenceCounts(): Promise<Map<string, UserReferenceCounts>> {
+  const counts = new Map<string, UserReferenceCounts>();
+  const [createdRows, assignedRows, actorRows, referredRows, filedRows] =
+    await Promise.all([
+      CaseModel.aggregate([{ $group: { _id: "$createdById", total: { $sum: 1 } } }]),
+      CaseModel.aggregate([{ $group: { _id: "$assignedOfficerId", total: { $sum: 1 } } }]),
+      CaseEventModel.aggregate([{ $group: { _id: "$actorId", total: { $sum: 1 } } }]),
+      ReferralModel.aggregate([{ $group: { _id: "$referredById", total: { $sum: 1 } } }]),
+      CaseDocumentModel.aggregate([{ $group: { _id: "$loggedById", total: { $sum: 1 } } }]),
+    ]);
+  const group = (rows: { _id: unknown; total: number }[]) => {
+    const map = new Map<string, number>();
+    for (const row of rows) map.set(String(row._id), Number(row.total));
     return map;
   };
-
-  const [created, assigned, actor, referred, filed] = await Promise.all([
-    groupByOwner(
-      await db
-        .select({ owner: cases.createdById, total: count() })
-        .from(cases)
-        .where(isNotNull(cases.createdById))
-        .groupBy(cases.createdById)
-    ),
-    groupByOwner(
-      await db
-        .select({ owner: cases.assignedOfficerId, total: count() })
-        .from(cases)
-        .where(isNotNull(cases.assignedOfficerId))
-        .groupBy(cases.assignedOfficerId)
-    ),
-    groupByOwner(
-      await db
-        .select({ owner: caseEvents.actorId, total: count() })
-        .from(caseEvents)
-        .where(isNotNull(caseEvents.actorId))
-        .groupBy(caseEvents.actorId)
-    ),
-    groupByOwner(
-      await db
-        .select({ owner: referrals.referredById, total: count() })
-        .from(referrals)
-        .where(isNotNull(referrals.referredById))
-        .groupBy(referrals.referredById)
-    ),
-    groupByOwner(
-      await db
-        .select({ owner: caseDocuments.loggedById, total: count() })
-        .from(caseDocuments)
-        .where(isNotNull(caseDocuments.loggedById))
-        .groupBy(caseDocuments.loggedById)
-    ),
-  ]);
-
-  const owners = new Set<number>([
+  const created = group(createdRows);
+  const assigned = group(assignedRows);
+  const actor = group(actorRows);
+  const referred = group(referredRows);
+  const filed = group(filedRows);
+  const owners = new Set<string>([
     ...created.keys(),
     ...assigned.keys(),
     ...actor.keys(),
     ...referred.keys(),
     ...filed.keys(),
   ]);
-
   for (const id of owners) {
     const reference: UserReferenceCounts = {
       casesCreated: created.get(id) ?? 0,
@@ -1340,149 +1049,96 @@ async function getUserReferenceCounts(): Promise<
       reference.documents;
     counts.set(id, reference);
   }
-
   return counts;
 }
 
-/**
- * The account behind an officer's name, or null when the name is not an account.
- *
- * The register carries the assigned officer as a name, because that is what the
- * manual asks to be identifiable on the file, but the accountability trail is
- * counted by id: §15 requires that an officer cannot be removed while matters
- * they hold disappear with them. Matching on the name is what ties the two
- * together, so a name that no account answers for leaves the id null rather than
- * guessing at the nearest match.
- */
 export async function findUserIdByName(name: string) {
-  const db = await getDb();
-  if (!db) return null;
-  const rows = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.name, name))
-    .limit(1);
-  return rows[0]?.id ?? null;
+  if (!dbAvailable()) return null;
+  const row = await UserModel.findOne({ name }).lean();
+  return row ? hydrateRow(row as unknown as User & { _id?: unknown }).id : null;
 }
 
-/**
- * Remove an account outright. Only safe for an account with no history-the
- * route checks getUserReferences and refuses rather than trusting callers.
- */
-export async function deleteUser(id: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.delete(users).where(eq(users.id, id));
+export async function deleteUser(id: string | number) {
+  id = String(id);
+  await UserModel.deleteOne({ _id: id });
   return { ok: true as const };
 }
 
-/**
- * The Supabase uuid an account is linked to, so the caller can delete the
- * identity that goes with it. Null when the account was never provisioned.
- */
-export async function getAuthUserIdForUser(id: number): Promise<string | null> {
-  const db = await getDb();
-  if (!db) return null;
-  const [row] = await db
-    .select({ authUserId: users.authUserId })
-    .from(users)
-    .where(eq(users.id, id))
-    .limit(1);
-  return row?.authUserId ?? null;
+export async function getAuthUserIdForUser(id: string | number): Promise<string | null> {
+  id = String(id);
+  if (!dbAvailable()) return null;
+  const row = await UserModel.findById(id).lean();
+  return row ? (row as unknown as User).authUserId ?? null : null;
 }
 
-/**
- * An account by the address Supabase signs it in with.
- *
- * Case-insensitive, because an address is not case-sensitive and Supabase will
- * happily treat `A@x.com` and `a@x.com` as one identity while this lookup would
- * otherwise return two different rows-which is how a register ends up
- * describing one officer twice.
- */
+export async function findUserByIdentifier(identifier: string): Promise<User | null> {
+  if (!dbAvailable()) return null;
+  const byEmail = await UserModel.findOne({
+    email: { $regex: `^${escapeRegex(identifier.trim())}$`, $options: "i" },
+  }).lean();
+  if (byEmail) return hydrateRow(byEmail as unknown as User & { _id?: unknown });
+  const byUsername = await UserModel.findOne({
+    username: identifier.trim().toLowerCase(),
+  }).lean();
+  return byUsername
+    ? hydrateRow(byUsername as unknown as User & { _id?: unknown })
+    : null;
+}
+
+export async function findUserByEmail(email: string): Promise<User | null> {
+  const row = await getUserByEmail(email);
+  return row ? hydrateRow(row as unknown as User & { _id?: unknown }) : null;
+}
+
 export async function getUserByEmail(email: string) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const [row] = await db
-    .select()
-    .from(users)
-    .where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`)
-    .limit(1);
-  return row;
+  if (!dbAvailable()) return undefined;
+  const row = await UserModel.findOne({
+    email: { $regex: `^${escapeRegex(email.trim().toLowerCase())}$`, $options: "i" },
+  }).lean();
+  return row ? hydrateRow(row as unknown as User & { _id?: unknown }) : undefined;
 }
 
-/**
- * Set an account's register-side label.
- *
- * Normalised to lower case on the way in, which is what `usernameTaken` compares
- * against, so the same account cannot be reachable under two spellings of one
- * name. This is not the display name-`setUserDisplayName` below is-and it is
- * not a credential: it labels the account on the register and nothing signs in
- * with it.
- */
-export async function setUserUsername(id: number, username: string) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db
-    .update(users)
-    .set({ username: username.trim().toLowerCase() })
-    .where(eq(users.id, id));
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export async function setUserDisplayName(id: number, name: string) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.update(users).set({ name }).where(eq(users.id, id));
+export async function setUserUsername(id: string | number, username: string) {
+  id = String(id);
+  await UserModel.updateOne({ _id: id }, { username: username.trim().toLowerCase() });
 }
 
-/**
- * Link an existing row to the Supabase identity created for it.
- *
- * The two steps an administrator performs-create the identity in Supabase,
- * then point this row at it-are separate because the second must not happen if
- * the first failed, and a row pointed at a uuid that does not exist is an account
- * that can never sign in and, to a later reader, looks provisioned.
- *
- * The uuid is written last and only once, so re-running the flow after a partial
- * failure cannot silently re-point an officer's account at a different identity:
- * that would hand one person's history to another's credentials.
- */
-export async function linkAuthUser(id: number, authUserId: string) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  const existing = await db
-    .select({ authUserId: users.authUserId })
-    .from(users)
-    .where(eq(users.id, id))
-    .limit(1);
-  if (existing[0]?.authUserId) {
+export async function setUserDisplayName(id: string | number, name: string) {
+  id = String(id);
+  await UserModel.updateOne({ _id: id }, { name });
+}
+
+export async function linkAuthUser(id: string | number, authUserId: string) {
+  id = String(id);
+  const existing = await UserModel.findById(id).lean();
+  if ((existing as unknown as User)?.authUserId) {
     throw new Error(
       "This account is already linked to an identity. Deactivate or remove it before creating another."
     );
   }
-  await db.update(users).set({ authUserId }).where(eq(users.id, id));
+  await UserModel.updateOne({ _id: id }, { authUserId });
   return getUserById(id);
 }
 
-export async function getUserById(id: number) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
-  return row;
+export async function touchLastSignedIn(id: string | number, at: Date): Promise<void> {
+  id = String(id);
+  await UserModel.updateOne({ _id: id }, { lastSignedIn: at });
 }
 
-/**
- * Unlink a row from its identity, on deletion.
- *
- * `deleteUser` removes the row; the Supabase identity is removed separately by
- * the caller, which needs the service role. Clearing the column first is what
- * makes the delete safe to run before that: the row is no longer reachable by
- * any session, so a failure in the second step leaves a dead identity rather
- * than a live one pointed at a row that no longer exists.
- */
-export async function clearAuthLink(id: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.update(users).set({ authUserId: null }).where(eq(users.id, id));
+export async function getUserById(id: string | number) {
+  id = String(id);
+  if (!dbAvailable()) return undefined;
+  const row = await UserModel.findById(id).lean();
+  return row ? hydrateRow(row as unknown as User & { _id?: unknown }) : undefined;
+}
+
+export async function clearAuthLink(id: string | number) {
+  id = String(id);
+  await UserModel.updateOne({ _id: id }, { authUserId: null });
 }
 
 export async function createUser(input: {
@@ -1490,23 +1146,21 @@ export async function createUser(input: {
   name: string;
   email?: string | null;
   username?: string | null;
-  role: (typeof users.role.enumValues)[number];
+  role: Role;
   authUserId?: string | null;
+  passwordHash?: string | null;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.insert(users).values({
+  if (!dbAvailable()) throw new Error("Database is not available");
+  await UserModel.create({
     openId: input.openId,
     name: input.name,
     email: input.email ?? null,
     username: input.username?.trim().toLowerCase() || null,
-    // Always "supabase" now. The column survives because the audit log records
-    // how an account signed in when an event was written, and an event from
-    // last year is not made truer by relabelling it.
-    loginMethod: "supabase",
+    loginMethod: "platform",
     role: input.role,
     isActive: true,
     authUserId: input.authUserId ?? null,
+    passwordHash: input.passwordHash ?? null,
   });
   return getUserByAuthUserIdOrOpenId(input.authUserId, input.openId);
 }
@@ -1515,199 +1169,105 @@ async function getUserByAuthUserIdOrOpenId(
   authUserId: string | null | undefined,
   openId: string
 ) {
-  if (authUserId)
-    return getUserById(
-      (await listUsers()).find(u => u.authUserId === authUserId)?.id ?? -1
-    );
-  const db = await getDb();
-  if (!db) return undefined;
-  const [row] = await db
-    .select()
-    .from(users)
-    .where(eq(users.openId, openId))
-    .limit(1);
-  return row;
+  if (authUserId) {
+    const list = await listUsers();
+    const found = list.find(u => u.authUserId === authUserId);
+    if (found) return found;
+  }
+  const row = await UserModel.findOne({ openId }).lean();
+  return row as unknown as User | undefined;
 }
 
-export async function setUserRole(
-  id: number,
-  role: (typeof users.role.enumValues)[number]
-) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.update(users).set({ role }).where(eq(users.id, id));
+export async function setUserRole(id: string | number, role: string) {
+  id = String(id);
+  await UserModel.updateOne({ _id: id }, { role });
   return listUsers();
 }
 
-export async function setUserActive(id: number, isActive: boolean) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.update(users).set({ isActive }).where(eq(users.id, id));
+export async function setUserActive(id: string | number, isActive: boolean) {
+  id = String(id);
+  await UserModel.updateOne({ _id: id }, { isActive });
   return listUsers();
 }
-
-export type AuditFilters = {
-  search?: string;
-  eventType?: string;
-  limit?: number;
-  offset?: number;
-};
 
 /**
- * Every recorded case action across the register, newest first, joined to the
- * matter it belongs to so the trail is readable without a second lookup.
- *
- * The filters are applied in SQL, before the limit, and the total is counted
- * under the same predicate. Both matter more here than anywhere else in the app:
- * this query used to take the newest N events and filter them in JavaScript, so
- * searching for a note written eight months ago returned nothing at all and the
- * officer concluded the action had never happened. A quiet answer is the one
- * failure mode an audit trail cannot have.
+ * The audit trail, newest first, with the case joined in.
  */
 export async function listAuditLog(filters: AuditFilters = {}) {
-  const db = await getDb();
-  if (!db) return { rows: [], total: 0 };
+  if (!dbAvailable()) return { rows: [], total: 0 };
   const limit = Math.min(Math.max(filters.limit ?? 50, 1), 500);
   const offset = Math.max(filters.offset ?? 0, 0);
-
   const search = filters.search?.trim();
-  const conditions = [];
+  const term = search ? `%${search}%` : null;
+
+  let rows = hydrateMany((await CaseEventModel.find({}).sort({ createdAt: -1 }).lean()) as unknown as (CaseEvent & { _id?: unknown })[]);
   if (filters.eventType) {
-    conditions.push(eq(caseEvents.eventType, filters.eventType));
+    rows = rows.filter(row => row.eventType === filters.eventType);
   }
-  if (search) {
-    // The note, the reference, the teacher and the officer who acted: the four
-    // things the box on the audit screen says it searches. `ilike` because this
-    // box has always been case-insensitive-see the register search above.
-    const term = `%${search}%`;
-    conditions.push(
-      or(
-        ilike(caseEvents.note, term),
-        ilike(caseEvents.actorName, term),
-        ilike(cases.caseNumber, term),
-        ilike(cases.teacherName, term)
-      )
+  if (term) {
+    const needle = search!.toLowerCase();
+    rows = rows.filter(
+      row =>
+        row.note.toLowerCase().includes(needle) ||
+        (row.actorName ?? "").toLowerCase().includes(needle) ||
+        row.eventType.toLowerCase().includes(needle)
     );
   }
-  const where = conditions.length ? and(...conditions) : undefined;
-
-  const [rows, counted] = await Promise.all([
-    db
-      .select({
-        id: caseEvents.id,
-        caseId: caseEvents.caseId,
-        caseNumber: cases.caseNumber,
-        teacherName: cases.teacherName,
-        eventType: caseEvents.eventType,
-        note: caseEvents.note,
-        actorId: caseEvents.actorId,
-        actorName: caseEvents.actorName,
-        createdAt: caseEvents.createdAt,
-      })
-      .from(caseEvents)
-      .innerJoin(cases, eq(caseEvents.caseId, cases.id))
-      .where(where)
-      .orderBy(desc(caseEvents.createdAt))
-      .limit(limit)
-      .offset(offset),
-    db
-      .select({ value: count() })
-      .from(caseEvents)
-      .innerJoin(cases, eq(caseEvents.caseId, cases.id))
-      .where(where),
-  ]);
-
-  return { rows, total: counted[0]?.value ?? 0 };
+  const total = rows.length;
+  rows = rows
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(offset, offset + limit);
+  const caseCache = new Map<string, Case>();
+  for (const row of rows) {
+    if (!caseCache.has(row.caseId)) {
+      const c = await getCaseById(row.caseId);
+      if (c) caseCache.set(row.caseId, c);
+    }
+  }
+  const display = rows.map(row => ({
+    id: row.id,
+    caseId: row.caseId,
+    caseNumber: caseCache.get(row.caseId)?.caseNumber ?? null,
+    teacherName: caseCache.get(row.caseId)?.teacherName ?? null,
+    eventType: row.eventType,
+    note: row.note,
+    actorId: row.actorId,
+    actorName: row.actorName,
+    createdAt: row.createdAt,
+  }));
+  return { rows: display, total };
 }
 
 export async function listAuditEventTypes() {
-  const db = await getDb();
-  if (!db) return [];
-  const rows = await db
-    .selectDistinct({ eventType: caseEvents.eventType })
-    .from(caseEvents);
-  return rows.map(row => row.eventType).sort();
+  if (!dbAvailable()) return [];
+  const rows = await CaseEventModel.distinct("eventType");
+  return rows.sort();
 }
 
 /** Provinces with at least one matter, for the oversight filter. */
 export async function listProvinces() {
-  const db = await getDb();
-  if (!db) return [];
-  const rows = await db
-    .selectDistinct({ province: cases.province })
-    .from(cases)
-    .where(isNotNull(cases.province));
-  return rows
-    .map(row => row.province)
-    .filter((province): province is string => Boolean(province))
-    .sort();
+  if (!dbAvailable()) return [];
+  const rows = await CaseModel.distinct("province");
+  return (rows as string[]).filter(Boolean).sort();
 }
 
 /**
- * The officers the assignment pickers offer: every account that can still sign
- * in, by name.
- *
- * Deliberately not `listOfficers` above. That one reads the names off matters
- * already in the register, which is the right question for an oversight screen
- * reassigning history, and the wrong one for choosing who takes a matter next:
- * an officer who has never been assigned anything would be missing from it, an
- * officer who has left would still be offered, and neither is true of the
- * account list. Deactivated accounts are excluded for the same reason-a name
- * that no longer answers for anything is not an assignment.
- *
- * Returns names, not ids: the register carries the officer as a name because
- * that is what the file shows, and `findUserIdByName` derives the id on the
- * write. A name typed that matches no account stays valid and resolves to a
- * null id, which is the documented behaviour for an officer without one.
+ * The officers the assignment pickers offer: every active account by name.
  */
 export async function listActiveOfficerNames() {
-  const db = await getDb();
-  if (!db) return [];
-  const rows = await db
-    .select({ name: users.name })
-    .from(users)
-    .where(eq(users.isActive, true))
-    .orderBy(users.name);
-  return rows
-    .map(row => row.name)
-    .filter((name): name is string => Boolean(name));
+  if (!dbAvailable()) return [];
+  const rows = await UserModel.find({ isActive: true }).sort({ name: 1 }).lean();
+  return (rows as unknown as User[]).map(row => row.name).filter(Boolean);
 }
 
 /** Officers currently carrying matters, for the oversight reassignment picker. */
 export async function listOfficers() {
-  const db = await getDb();
-  if (!db) return [];
-  const rows = await db
-    .selectDistinct({ name: cases.assignedOfficerName })
-    .from(cases)
-    .where(isNotNull(cases.assignedOfficerName));
-  return rows
-    .map(row => row.name)
+  if (!dbAvailable()) return [];
+  const rows = await CaseModel.distinct("assignedOfficerName");
+  return (rows as (string | null)[])
     .filter((name): name is string => Boolean(name))
     .sort();
 }
-
-/**
- * The trailing `count` calendar months as half-open windows, oldest first.
- *
- * A month bucket is the calendar month, so each window starts at **midnight on
- * the 1st** and ends at midnight on the 1st of the next month. Getting that
- * wrong is invisible in the code and obvious in the figures: the version this
- * replaces used `setDate(1)` without clearing the time of day, which made every
- * window `[1st at the current time, 1st of next month at the current time)`-so
- * every matter received or closed in the hours of the 1st before "now" fell into
- * the *previous* month's bar, under the previous month's label. At 14:33 that is
- * the first fourteen and a half hours of every month. This deployment runs
- * UTC+10, so it was not theoretical.
- *
- * Local midnight rather than UTC, because every other month and quarter window in
- * this file is built from local components-`getMonthlyIntake`,
- * `getMonthlyReport` and `quarterRange` all are-and a matter received at 00:30
- * on the 1st local has to land in the month the officer would name.
- *
- * Exported so the arithmetic can be asserted without a database: the loop that
- * used to hold it was untestable, which is why it could be wrong.
- */
 export function monthWindows(now: Date | number, count: number) {
   const reference = new Date(now);
   const windows: { key: string; start: Date; end: Date }[] = [];
@@ -2263,7 +1823,7 @@ export async function getOfficerPerformance() {
  */
 export async function getGoldenRuleCompliance() {
   const all = await listCases();
-  const breaches: { id: number; caseNumber: string; parts: string[] }[] = [];
+  const breaches: { id: string; caseNumber: string; parts: string[] }[] = [];
 
   for (const item of all) {
     const parts: string[] = [];
@@ -2296,17 +1856,76 @@ export async function getGoldenRuleCompliance() {
  * administrator changing someone's photo is an impersonation, not an
  * administrative task.
  */
-export async function setUserAvatar(userId: number, avatarKey: string) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.update(users).set({ avatarKey }).where(eq(users.id, userId));
+export async function setUserAvatar(userId: string | number, avatarKey: string) {
+  userId = String(userId);
+  await UserModel.updateOne({ _id: userId }, { avatarKey });
   return { avatarKey };
 }
 
 /** Clear the avatar, so the interface falls back to the officer's initial. */
-export async function clearUserAvatar(userId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is not available");
-  await db.update(users).set({ avatarKey: null }).where(eq(users.id, userId));
+export async function clearUserAvatar(userId: string | number) {
+  userId = String(userId);
+  await UserModel.updateOne({ _id: userId }, { avatarKey: null });
   return { avatarKey: null };
+}
+
+// ---------------------------------------------------------------------------
+// Sessions (the app's own session store)
+// ---------------------------------------------------------------------------
+
+export type SessionRecord = {
+  token: string;
+  userId: string;
+  device: string | null;
+  createdAt: Date;
+  expiresAt: Date;
+};
+
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
+
+export async function createSession(
+  userId: string | number,
+  device?: string
+): Promise<string> {
+  const token = randomBytes(24).toString("hex");
+  await SessionModel.create({
+    token,
+    userId: String(userId),
+    device: device ?? null,
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+  });
+  return token;
+}
+
+export async function findSessionByToken(
+  token: string
+): Promise<SessionRecord | null> {
+  const row = (await SessionModel.findOne({ token }).lean()) as unknown as SessionRecord | null;
+  if (!row || new Date(row.expiresAt).getTime() < Date.now()) return null;
+  return row;
+}
+
+export async function listSessionsForUser(userId: string | number): Promise<SessionRecord[]> {
+  userId = String(userId);
+  if (!dbAvailable()) return [];
+  const rows = (await SessionModel.find({ userId }).lean()) as unknown as SessionRecord[];
+  return rows
+    .filter(row => new Date(row.expiresAt).getTime() >= Date.now())
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
+export async function deleteSession(token: string): Promise<void> {
+  await SessionModel.deleteOne({ token });
+}
+
+export async function deleteOtherSessions(
+  userId: string | number,
+  exceptToken: string | null
+): Promise<number> {
+  const result = await SessionModel.deleteMany({
+    userId: String(userId),
+    token: { $ne: exceptToken },
+  });
+  return (result as unknown as { deletedCount: number }).deletedCount;
 }

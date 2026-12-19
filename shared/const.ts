@@ -1,10 +1,8 @@
 /**
- * The session cookie is now Supabase's, and its name is not ours to choose.
+ * The name of this platform's own session cookie.
  *
- * `COOKIE_NAME` remains only as the value the sign-out route clears as a
- * belt-and-braces measure; @supabase/ssr knows the real names, including the
- * chunk index a large session is split across. It is not read on the request
- * path, and nothing in the app signs a session of its own.
+ * The token is minted by the platform at sign-in and stored in the `sessions`
+ * collection; the cookie only carries the token.
  */
 export const COOKIE_NAME = "app_session_id";
 export const ONE_YEAR_MS = 1000 * 60 * 60 * 24 * 365;

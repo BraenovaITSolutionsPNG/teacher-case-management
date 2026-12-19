@@ -45,7 +45,7 @@ type DeskRow =
   | Desk["recentlyClosed"][number];
 
 function rowColumns(row: DeskRow): {
-  id: number;
+  id: string;
   caseNumber: string;
   teacherName: string;
   province: string;

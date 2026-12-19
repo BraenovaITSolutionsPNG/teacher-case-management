@@ -1,15 +1,8 @@
 {
   "include": [
-    "app/**/*",
     "client/src/**/*",
     "shared/**/*",
-    "server/**/*",
-    "drizzle/**/*",
-    "next-env.d.ts",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    ".next-dev/types/**/*.ts",
-    ".next-dev/dev/types/**/*.ts"
+    "server/**/*"
   ],
   "exclude": [
     "node_modules",
@@ -42,6 +35,18 @@
       "node"
     ],
     "paths": {
+      "next/navigation": [
+        "./client/src/shims/nextNavigation.ts"
+      ],
+      "next/link": [
+        "./client/src/shims/nextLink.tsx"
+      ],
+      "next/image": [
+        "./client/src/shims/nextImage.tsx"
+      ],
+      "next/headers": [
+        "./client/src/shims/nextHeaders.ts"
+      ],
       "@/*": [
         "./client/src/*"
       ],
@@ -57,11 +62,6 @@
       "@assets/*": [
         "./assets/*"
       ]
-    },
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ]
+    }
   }
 }

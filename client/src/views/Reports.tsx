@@ -1123,7 +1123,7 @@ function ComplianceTab() {
 
 // ---------------------------------------------------------------- Utilities
 
-function CaseCell({ id, caseNumber }: { id: number; caseNumber: string }) {
+function CaseCell({ id, caseNumber }: { id: string; caseNumber: string }) {
   return (
     <DenseCell>
       <Link

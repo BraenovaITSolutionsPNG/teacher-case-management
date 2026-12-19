@@ -69,7 +69,7 @@ type TrpcUtils = ReturnType<typeof trpc.useUtils>;
  */
 export async function invalidateMatterWrites(
   utils: TrpcUtils,
-  id?: number
+  id?: string
 ): Promise<void> {
   await Promise.all([
     // The province-wide figures, the register at every filter, the oversight

@@ -285,7 +285,7 @@ function RecentMatters({
   onCaseClick,
 }: {
   recent: {
-    id: number;
+    id: string;
     caseNumber: string;
     teacherName: string;
     province: string;
@@ -293,7 +293,7 @@ function RecentMatters({
     dateReceived: Date;
   }[];
   overdue: {
-    id: number;
+    id: string;
     caseNumber: string;
     teacherName: string;
     province: string;
@@ -301,7 +301,7 @@ function RecentMatters({
     dueDate: Date | null;
   }[];
   closureMedianDays: number | null;
-  onCaseClick: (id: number) => void;
+  onCaseClick: (id: string) => void;
 }) {
   const daysOverdue = (due: Date | null) =>
     due

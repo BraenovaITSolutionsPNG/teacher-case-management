@@ -152,7 +152,7 @@ const monthLabel = (key: string) => {
 
 // ---------------------------------------------------------------- Users
 
-function UsersTab({ currentUserId }: { currentUserId: number }) {
+function UsersTab({ currentUserId }: { currentUserId: string }) {
   const utils = trpc.useUtils();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -161,13 +161,13 @@ function UsersTab({ currentUserId }: { currentUserId: number }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   // Per-row password reset, for an officer who has lost their credential.
-  const [resetFor, setResetFor] = useState<number | null>(null);
+  const [resetFor, setResetFor] = useState<string | null>(null);
   const [resetValue, setResetValue] = useState("");
   // Delete is a two-step: pick the row, then confirm in the row beneath it. A
   // single click next to "Deactivate" is too easy to hit by accident.
-  const [deleting, setDeleting] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   // The row whose sign-in name is being edited, and what it is being changed to.
-  const [naming, setNaming] = useState<number | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
   const [usernameDraft, setUsernameDraft] = useState("");
 
   const users = trpc.admin.users.list.useQuery();
@@ -190,7 +190,7 @@ function UsersTab({ currentUserId }: { currentUserId: number }) {
       setPassword("");
       toast.success(
         created
-          ? `${created.name} added as ${ROLE_LABELS[created.role]}`
+          ? `${created.name} added as ${ROLE_LABELS[created.role as keyof typeof ROLE_LABELS]}`
           : "User added"
       );
     },
@@ -400,7 +400,7 @@ function UsersTab({ currentUserId }: { currentUserId: number }) {
                   </DenseHeader>
                   <DenseBody>
                     {rows.map(user => {
-                      const isSelf = user.id === currentUserId;
+                      const isSelf = String(user.id) === String(currentUserId);
                       return (
                         <DenseRow
                           key={user.id}
@@ -525,7 +525,7 @@ function UsersTab({ currentUserId }: { currentUserId: number }) {
                               }
                             >
                               <SelectTrigger
-                                className={`h-9 w-full ${roleBadge[user.role]}`}
+                                className={`h-9 w-full ${roleBadge[user.role as keyof typeof roleBadge]}`}
                               >
                                 <SelectValue />
                               </SelectTrigger>
@@ -1581,7 +1581,7 @@ export default function Admin() {
           </TabStrip>
 
           <TabsContent value="users" className="mt-5">
-            <UsersTab currentUserId={user!.id} />
+            <UsersTab currentUserId={String(user!.id)} />
           </TabsContent>
           <TabsContent value="oversight" className="mt-5">
             <OversightTab />

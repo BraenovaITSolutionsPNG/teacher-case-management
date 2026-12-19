@@ -92,9 +92,9 @@ export function dateField() {
  */
 export function recordId(label = "matter") {
   return z
-    .number({ error: `Choose which ${label} this applies to.` })
-    .int({ error: `Choose which ${label} this applies to.` })
-    .positive({ error: `Choose which ${label} this applies to.` });
+    .string({ error: `Choose which ${label} this applies to.` })
+    .trim()
+    .min(1, { error: `Choose which ${label} this applies to.` });
 }
 
 /** An email address, checked for shape as well as length. */

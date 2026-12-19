@@ -1,4 +1,5 @@
 import { z } from "zod";
+import bcrypt from "bcryptjs";
 import { TRPCError } from "@trpc/server";
 import { COOKIE_NAME } from "@shared/const";
 import {
@@ -37,15 +38,12 @@ import {
 import { matterTypeValues, provinceValues } from "@shared/matters";
 import { ROLE_VALUES, type Role } from "@shared/roles";
 import { STATUS_VALUES } from "@shared/statuses";
-import {
-  getSessionCookieOptions,
-  supabaseSessionCookieNames,
-} from "./_core/cookies";
+import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
+import { sessionTokenFromRequest } from "./_core/requestAuth";
 import {
   issuePasswordReset,
   provisionUser,
-  removeIdentity,
   setPasswordDirectly,
 } from "./auth/provisioning";
 import { storageDelete, storagePut } from "./storage";
@@ -57,6 +55,16 @@ import {
 } from "./_core/trpc";
 import {
   addCaseDocument,
+  createSession,
+  deleteSession,
+  deleteOtherSessions,
+  findUserByIdentifier,
+  listSessionsForUser,
+  type Case,
+  type CaseDocument,
+  type CaseEvent,
+  type Referral,
+  type User,
   addCaseEvent,
   clearAuthLink,
   clearUserAvatar,
@@ -542,125 +550,75 @@ export const appRouter = router({
 
       return result;
     }),
-    /**
-     * Sign out.
-     *
-     * Ends the session in three places, because one of them failing leaves the
-     * officer unable to leave a shared machine:
-     *
-     * -Supabase is told, so the session stops resolving server-side even if the
-     *    browser keeps the cookie.
-     * -Every Supabase session cookie *present on this request* is deleted by
-     *    name. This is the part that cannot be delegated. `@supabase/ssr` only
-     *    writes a deletion for a session it found in its own store, and inside a
-     *    tRPC procedure running on a route handler that store is the one
-     *    `next/headers` handed over-so the call can succeed and put nothing on
-     *    the wire at all. Observed: a sign-out answered 200 with a single
-     *    Set-Cookie, for `app_session_id`, which nothing in this app has set
-     *    since the move to Supabase. The session cookie went untouched, and
-     *    `auth.me` resolved the same session again on the next request-an
-     *    officer pressing Sign out returned to the screen they pressed it on,
-     *    with no way off it.
-     *
-     *    Names are read off the request rather than computed, which is what makes
-     *    this correct for the chunk index: a session too large for one cookie
-     *    arrives as `sb-<ref>-auth-token.0`, `.1`, and so on, and deleting only
-     *    the base name deletes a cookie that was never sent. A cookie of that
-     *    shape that arrived on this request is by definition a session cookie,
-     *    so there is nothing to guess at.
-     * -`COOKIE_NAME` is cleared as well, for the deployment that still has it.
-     *    Nothing sets it now, so this is a no-op rather than a deletion of a
-     *    cookie somebody might rely on.
-     *
-     * Public, not protected: signing out has to work when there is no valid
-     * session, which is exactly when a user is most likely to press the button.
-     */
+    /** Sign out (public so it works even when session is already invalid). */
+    signIn: publicProcedure
+      .input(
+        z.object({
+          identifier: requiredText("Sign-in identifier"),
+          password: z.string().min(1),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const user = await findUserByIdentifier(input.identifier.trim());
+        if (
+          !user ||
+          !user.passwordHash ||
+          !(await bcrypt.compare(input.password, user.passwordHash))
+        ) {
+          throw new TRPCError({
+            code: "UNAUTHORIZED",
+            message: "That email address and password were not accepted.",
+          });
+        }
+        const token = await createSession(user.id);
+        ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+        return { success: true } as const;
+      }),
     logout: publicProcedure.mutation(async ({ ctx }) => {
-      try {
-        const { createServerClient } = await import("./_core/supabaseAuth");
-        const supabase = await createServerClient();
-        await supabase.auth.signOut();
-      } catch (error) {
-        // Cookies are cleared below regardless. A sign-out that fails because
-        // Supabase is unreachable must still end with a browser that has no
-        // usable session, or the officer cannot leave.
-        console.warn("[Auth] Supabase sign-out failed:", String(error));
+      const token = sessionTokenFromRequest(ctx.req);
+      if (token) {
+        await deleteSession(token);
       }
-
       const cookieOptions = { ...getSessionCookieOptions(ctx.req), maxAge: -1 };
-
-      // Deleted whether or not the sign-out above succeeded, and whether or not
-      // it ran: this is the part the browser acts on.
-      for (const name of supabaseSessionCookieNames(ctx.req)) {
-        ctx.res.clearCookie(name, cookieOptions);
-      }
-
       ctx.res.clearCookie(COOKIE_NAME, cookieOptions);
       return { success: true } as const;
     }),
 
     /**
      * Where this account is signed in.
-     *
-     * `auth.logout` ends whichever session made the request, which leaves an
-     * officer who is also signed in on a shared or borrowed machine no way out of
-     * that one. This is the other half: it is a `protectedProcedure` rather than an
-     * administrator one, because managing your own sessions is not an
-     * administrative act-and the user id comes from `ctx`, never from the
-     * client, so there is no input here that could ask about anybody else.
      */
     sessions: protectedProcedure.query(async ({ ctx }) => {
-      const { canManageSessions, listSessions } = await import(
-        "./_core/supabaseSessions"
-      );
-
-      if (!canManageSessions()) {
-        return { available: false as const, sessions: [] as never[] };
-      }
-
+      const sessions = await listSessionsForUser(ctx.user.id);
       return {
         available: true as const,
-        // False rather than an error: a deployment without the service role can
-        // still use the platform perfectly well, and a panel that says so is more
-        // use than one that throws.
         currentKnown: ctx.user.sessionId !== null,
-        sessions: await listSessions(ctx.user.authUserId, ctx.user.sessionId),
+        sessions: sessions.map(session => ({
+          id: session.token,
+          current: session.token === ctx.user.sessionId,
+          device: session.device ?? "Unknown device",
+          ipAddress: null,
+          signedInAt: session.createdAt,
+          lastActiveAt: session.createdAt,
+        })),
       };
     }),
 
     /**
      * End every session except the one making the request.
-     *
-     * The one an officer reaches for after lending a laptop, or after suspecting a
-     * session they do not recognise on the device list.
      */
     revokeOtherSessions: protectedProcedure.mutation(async ({ ctx }) => {
-      const { revokeOtherSessions } = await import("./_core/supabaseSessions");
-
-      // Ends the session cookie the browser is carrying too, or the officer's own
-      // device would keep presenting a session Supabase no longer honours and fail
-      // every request afterwards. Same belt-and-braces shape as `auth.logout`.
       ctx.res.clearCookie(COOKIE_NAME, {
         ...getSessionCookieOptions(ctx.req),
         maxAge: -1,
       });
-
+      const ended = await deleteOtherSessions(ctx.user.id, ctx.user.sessionId);
       return {
-        ended: await revokeOtherSessions(
-          ctx.user.authUserId,
-          ctx.user.sessionId
-        ),
+        ended,
       };
     }),
 
     /**
      * End one named session, which must not be this one.
-     *
-     * Refusing the caller's own session is deliberate and not a technicality:
-     * ending it does not sign this browser out. It invalidates the session in
-     * Supabase while the cookie stays here, so the officer is left holding a dead
-     * session that fails every request until they clear cookies by hand. Sign out
-     * is the procedure for that, and it does it properly.
      */
     revokeSession: protectedProcedure
       .input(z.object({ sessionId: requiredText("Session") }))
@@ -672,9 +630,7 @@ export const appRouter = router({
               "That is the device you are using. Use Sign out to end this session properly.",
           });
         }
-
-        const { revokeSession } = await import("./_core/supabaseSessions");
-        await revokeSession(ctx.user.authUserId, input.sessionId);
+        await deleteSession(input.sessionId);
         return { ok: true };
       }),
   }),
@@ -778,7 +734,7 @@ export const appRouter = router({
           assignedOfficerId: input.assignedOfficerName
             ? await findUserIdByName(input.assignedOfficerName)
             : null,
-          createdById: ctx.user.id,
+          createdById: String(ctx.user.id),
           createdByName: nameOf(ctx.user),
           receivedByName: nameOf(ctx.user),
           status: "NEW",
@@ -920,7 +876,7 @@ export const appRouter = router({
             caseId: id,
             eventType: "status_change",
             note: `Status changed from ${before.status} to ${updates.status}`,
-            actorId: ctx.user.id,
+            actorId: String(ctx.user.id),
             actorName: nameOf(ctx.user),
           });
         }
@@ -932,7 +888,7 @@ export const appRouter = router({
             caseId: id,
             eventType: "escalation",
             note: `Escalated to ${escalationLabel(updates.escalationLevel)} (level ${updates.escalationLevel})`,
-            actorId: ctx.user.id,
+            actorId: String(ctx.user.id),
             actorName: nameOf(ctx.user),
           });
         }
@@ -1036,7 +992,7 @@ export const appRouter = router({
           caseId: id,
           eventType: "case_brief",
           note: `Case brief prepared for the Director${brief.decisionRequired ? "-decision required" : ""}`,
-          actorId: ctx.user.id,
+          actorId: String(ctx.user.id),
           actorName: nameOf(ctx.user),
         });
         return result;
@@ -1074,7 +1030,7 @@ export const appRouter = router({
           note: input.required
             ? `Flagged for the Director's attention${input.note ? `: ${input.note}` : ""}`
             : `Removed from the Director's attention${input.note ? `: ${input.note}` : ""}`,
-          actorId: ctx.user.id,
+          actorId: String(ctx.user.id),
           actorName: nameOf(ctx.user),
         });
         return result;
@@ -1198,7 +1154,7 @@ export const appRouter = router({
           fileName,
           fileSize,
           mimeType,
-          loggedById: ctx.user.id,
+          loggedById: String(ctx.user.id),
           loggedByName: nameOf(ctx.user),
         });
       }),
@@ -1222,7 +1178,7 @@ export const appRouter = router({
         const result = await deleteCaseDocument({
           id: input.id,
           caseId: input.caseId,
-          actorId: ctx.user.id,
+          actorId: String(ctx.user.id),
           actorName: nameOf(ctx.user),
         });
         if (!result) {
@@ -1260,7 +1216,7 @@ export const appRouter = router({
       .mutation(({ ctx, input }) =>
         recordReferralResponse({
           ...input,
-          recordedById: ctx.user.id,
+          recordedById: String(ctx.user.id),
           recordedByName: nameOf(ctx.user),
         })
       ),
@@ -1275,7 +1231,7 @@ export const appRouter = router({
       .mutation(({ ctx, input }) =>
         addCaseEvent({
           ...input,
-          actorId: ctx.user.id,
+          actorId: String(ctx.user.id),
           actorName: nameOf(ctx.user),
         })
       ),
@@ -1358,7 +1314,7 @@ export const appRouter = router({
         return createReferral({
           ...input,
           isLegal: legal,
-          referredById: ctx.user.id,
+          referredById: String(ctx.user.id),
           referredByName: nameOf(ctx.user),
         });
       }),
@@ -1396,7 +1352,7 @@ export const appRouter = router({
           caseId: input.id,
           eventType: "decision",
           note: `Decision recorded by ${input.decidedByName}: ${input.outcome}`,
-          actorId: ctx.user.id,
+          actorId: String(ctx.user.id),
           actorName: nameOf(ctx.user),
         });
         return result;
@@ -1612,7 +1568,7 @@ export const appRouter = router({
         .mutation(async ({ ctx, input }) => {
           // Checked before anything is read, so the guard does not depend on a
           // database round trip and cannot be reordered past the lookups.
-          if (input.id === ctx.user.id) {
+          if (String(input.id) === String(ctx.user.id)) {
             throw new TRPCError({
               code: "BAD_REQUEST",
               message: "You cannot delete your own account.",
@@ -1652,23 +1608,6 @@ export const appRouter = router({
             throw new TRPCError({
               code: "BAD_REQUEST",
               message: `This person appears in the accountability trail (${parts.join(", ")}), so deleting them would break the accountability trail. Deactivate the account instead-it closes the sign-in and keeps the record.`,
-            });
-          }
-          // The Supabase identity is cleared before the row goes, so a failure
-          // between the two steps leaves an identity that can no longer resolve
-          // to a row rather than one that still can.
-          const authUserId = await getAuthUserIdForUser(input.id);
-          if (authUserId) {
-            await clearAuthLink(input.id);
-            await removeIdentity(authUserId).catch(error => {
-              // Logged, not raised: the register row is the accountability
-              // record and its deletion is the requested outcome. Refusing here
-              // would leave an officer's row alive because of a failure in a
-              // system that no longer matters for their sign-in.
-              console.error(
-                `[Admin] Account ${input.id} deleted, but its Supabase identity could not be removed:`,
-                error
-              );
             });
           }
           await deleteUser(input.id);
@@ -1887,7 +1826,7 @@ export const appRouter = router({
             caseId: input.id,
             eventType: "oversight_reassignment",
             note: `Oversight reassignment from ${before?.assignedOfficerName || "Unassigned"} to ${input.assignedOfficerName}`,
-            actorId: ctx.user.id,
+            actorId: String(ctx.user.id),
             actorName: nameOf(ctx.user),
           });
           return result;
@@ -1947,7 +1886,7 @@ export const appRouter = router({
             caseId: input.id,
             eventType: "oversight_status",
             note: `Oversight status change from ${before?.status || "-"} to ${input.status}: ${input.note}`,
-            actorId: ctx.user.id,
+            actorId: String(ctx.user.id),
             actorName: nameOf(ctx.user),
           });
           return result;

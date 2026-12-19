@@ -53,7 +53,7 @@ export function ReferMatterDialog({
   open,
   onOpenChange,
 }: {
-  caseId: number;
+  caseId: string;
   matterType: MatterType;
   open: boolean;
   onOpenChange: (open: boolean) => void;

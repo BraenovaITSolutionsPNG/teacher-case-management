@@ -1,10 +1,5 @@
 "use client";
 
-import {
-  getSupabaseBrowserClient,
-  isSupabaseConfigured,
-  supabaseBuildFault,
-} from "@/lib/supabase";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -30,38 +25,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 /**
- * The sign-in screen.
- *
- * One way in: an email address and a password, checked by Supabase. The
- * credential goes from the browser to Supabase and no further-this deployment
- * never sees an officer's password, which is the whole reason the identity layer
- * moved off this application. The session Supabase returns is written to an
- * httpOnly cookie, so nothing in the interface holds a token either.
- *
- * There is no way to create an account from here, and no way to sign up for one.
- * Officers are registered by the platform administrator on the admin screen,
- * which is also where a role is assigned-the manual makes the office that
- * receives an application identifiable (§15), so an account cannot be
- * self-issued at the front door. Public signup is switched off on the Supabase
- * project for the same reason, so this form is the only door and it is a door
- * an officer is given the key to.
- *
- * On presentation: the screen is one field of colour with a card laid across
- * the seam between the two halves. The brand panel runs to a diagonal edge, so
- * the card sits on the boundary rather than inside either side-the form reads
- * as the door into the office, and the office is visible on both sides of it.
- * The panel carries the marks, the wordmark and the promise; everything
- * actionable is on the card. The rings on the right and the marks in them are
- * decoration, so they are hidden from assistive technology rather than
- * described.
- *
- * The palette is this screen's own, declared once below and published to the
- * subtree as custom properties, so every colour on the page-the panel wash,
- * the accent, the greys, the four rings-is one edit rather than thirty. It is
- * deliberately not the application's: the rest of the platform is teal, and the
- * sign-in screen is the one surface a first-time officer ever sees, so it is
- * given a colour of its own instead of inheriting whatever the theme tokens
- * happen to be set to. Change PALETTE and the whole screen moves together.
+ * The sign-in screen. Officers sign in with email/username and password; the
+ * server verifies credentials and sets an httpOnly session cookie.
  */
 
 /**
@@ -256,6 +221,7 @@ function LoginForm() {
   const { isAuthenticated, logout } = useAuth();
   // For re-checking the session if the handover below does not land.
   const utils = trpc.useUtils();
+  const signInMutation = trpc.auth.signIn.useMutation();
   // Null unless the server refused a session the browser holds: an identity
   // with no register row, or an account that has been deactivated. Null for an
   // ordinary anonymous visitor, which is why this is a second query rather than
@@ -360,23 +326,15 @@ function LoginForm() {
     setBusy(true);
     setError(null);
     try {
-      const supabase = getSupabaseBrowserClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-
-      if (signInError) {
-        // One message for every rejection. Supabase's own text would tell an
-        // officer whether the address exists, which is the answer an outsider
-        // needs to enumerate the Commission's staff, and it saves nobody any
-        // time: the fix is the same either way.
-        //
-        // Logged, though, which the screen text is not. "Email not confirmed"
-        // and "Invalid login credentials" have completely different fixes and
-        // the officer cannot get from one to the other without opening the
-        // console, so at least the console should say which it was.
-        console.warn("[Auth] sign-in rejected:", signInError.message);
+      try {
+        await signInMutation.mutateAsync({
+          identifier: email.trim(),
+          password,
+        });
+      } catch (signInError) {
+        // One message for every rejection. The screen text is not; the fix is
+        // the same either way.
+        console.warn("[Auth] sign-in rejected:", signInError);
         setError("That email address and password were not accepted.");
         setBusy(false);
         return;
@@ -407,13 +365,6 @@ function LoginForm() {
       setAwaitingPlatform(true);
       router.push(LANDING_PATH);
     } catch (error) {
-      // Logged before it is replaced by a generic sentence, because this branch
-      // fires on anything thrown-including exceptions raised *after* Supabase
-      // accepted the password, when the session cookie is being written. "The
-      // sign-in service could not be reached" sends the reader to check their
-      // network, and the network is usually fine: an extension blocking
-      // *.supabase.co, or a browser refusing the cookie, throws here while the
-      // credential was good.
       console.error("[Auth] sign-in threw:", error);
       setError(
         "The sign-in service could not be reached. Try again in a moment."
@@ -450,7 +401,7 @@ function LoginForm() {
     return <PageLoader label="Checking your session" />;
   }
 
-  // Signed in with Supabase, and refused by us.
+  // Signed in, but refused by the server.
   //
   // Reached because a correct password is not the same as being let in: the row
   // behind the session may not exist, may have been deactivated, or may not have
@@ -481,8 +432,8 @@ function LoginForm() {
             {refusal}
           </p>
           <p className="mt-4 text-[13px] leading-6 text-[var(--login-muted)]">
-            Your password was accepted-Supabase confirmed who you are. What
-            happens next is not yours to fix: an administrator has to.
+            Your password was accepted. What happens next is not yours to fix:
+            an administrator has to.
           </p>
           {/*
            * Both sign-outs, in that order, and the reason is not belt-and-braces.
@@ -517,14 +468,7 @@ function LoginForm() {
                 .catch(error => {
                   console.error("[Auth] sign-out failed:", error);
                 })
-                .then(() => {
-                  try {
-                    return getSupabaseBrowserClient().auth.signOut();
-                  } catch (error) {
-                    console.warn("[Auth] browser sign-out failed:", error);
-                    return undefined;
-                  }
-                })
+                .then(() => undefined)
                 .catch(error => {
                   console.warn("[Auth] browser sign-out failed:", error);
                 })
@@ -533,49 +477,6 @@ function LoginForm() {
           >
             {signingOut ? "Signing out…" : "Sign out"}
           </Button>
-        </div>
-      </main>
-    );
-  }
-
-  if (!isSupabaseConfigured) {
-    // A build with no Supabase URL or anon key cannot sign anybody in, and the
-    // form would fail on submit with nothing to explain why. Said here instead,
-    // at the one screen the officer is guaranteed to reach.
-    return (
-      // Published on the page element for the same reason as on the refusal
-      // screen above, and because this is a whole page rather than a state of
-      // the form: the officer has no other screen to fall back to.
-      <main
-        className="flex min-h-screen items-center justify-center bg-[var(--login-page)] px-6"
-        style={PALETTE as React.CSSProperties}
-      >
-        <div className="w-full max-w-md rounded-xl bg-[var(--login-card)] px-8 py-10 shadow-[var(--login-card-shadow)]">
-          <h2 className="text-2xl font-bold text-[var(--login-ink)]">
-            Sign-in unavailable
-          </h2>
-          <p className="mt-4 text-[0.9375rem] leading-6 text-[var(--login-muted)]">
-            This deployment was built without sign-in configured. Tell the
-            platform administrator-nothing is wrong with your account.
-          </p>
-          {/*
-           * Which of the two it was, and what the value was. The paragraph
-           * above is all an officer can be told, because it is the whole of what
-           * the officer knows; it is not enough for whoever has to fix it, and
-           * this page is the only evidence the build left-`/login` is
-           * prerendered, so nothing at runtime will ever report back that the
-           * bundle was compiled without these.
-           *
-           * Safe to show, and deliberately so. It describes the build, not the
-           * reader: no request and no submitted account reaches this string, and
-           * the one value it can print is already in the bundle. The anon key is
-           * reported as present or absent and never printed.
-           */}
-          {supabaseBuildFault && (
-            <p className="mt-4 rounded-lg bg-[var(--login-muted)]/10 px-4 py-3 font-mono text-[0.8125rem] leading-6 break-words text-[var(--login-muted)]">
-              {supabaseBuildFault}
-            </p>
-          )}
         </div>
       </main>
     );

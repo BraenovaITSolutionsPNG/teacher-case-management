@@ -255,7 +255,7 @@ describe("credentials live in Supabase, not here", () => {
 
   it("has no credential column on the users table", () => {
     const schema = readFileSync(
-      new URL("../drizzle/schema.ts", import.meta.url),
+      new URL("../shared/matters.ts", import.meta.url),
       "utf8"
     );
     // The column was dropped rather than left null, so a future contributor
