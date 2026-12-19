@@ -393,7 +393,7 @@ export default function CaseDetail() {
                     className="flex gap-2 text-xs text-slate-700"
                   >
                     <CheckCircle2
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600"
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-700"
                       aria-hidden
                     />
                     {part.text}
@@ -1646,7 +1646,7 @@ function DocumentRow({
             href={`/files/${document.fileKey}`}
             target="_blank"
             rel="noreferrer"
-            className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-teal-800 hover:underline"
+            className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-sky-800 hover:text-sky-900 hover:underline"
           >
             <Paperclip className="h-3 w-3" aria-hidden />
             {document.fileName ?? "Open the file"}
@@ -2060,7 +2060,7 @@ function NotAMatter({
     // which is right for a failure and generous for a dead end.
     <div
       role="alert"
-      className="rounded-lg border border-slate-200 bg-white px-6 py-12 text-center"
+      className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-6 py-12 text-center"
     >
       <FileText className="mx-auto h-9 w-9 text-slate-300" aria-hidden />
       <h1 className="mt-3 text-lg font-semibold text-slate-900">{heading}</h1>

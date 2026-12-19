@@ -34,16 +34,16 @@ export function StatCards({
 
 const TONES: Record<string, string> = {
   default: "border-slate-200 bg-white",
-  alert: "border-red-200 bg-red-50",
-  warning: "border-amber-200 bg-amber-50",
-  good: "border-emerald-200 bg-emerald-50",
+  alert: "border-rose-200 bg-rose-50/70",
+  warning: "border-amber-200 bg-amber-50/70",
+  good: "border-emerald-200 bg-emerald-50/70",
 };
 
 const ICON_TONES: Record<string, string> = {
-  default: "bg-slate-100 text-slate-600",
-  alert: "bg-red-100 text-red-700",
-  warning: "bg-amber-100 text-amber-700",
-  good: "bg-emerald-100 text-emerald-700",
+  default: "bg-slate-100 text-slate-600 ring-slate-200",
+  alert: "bg-rose-100 text-rose-700 ring-rose-200",
+  warning: "bg-amber-100 text-amber-700 ring-amber-200",
+  good: "bg-emerald-100 text-emerald-700 ring-emerald-200",
 };
 
 function StatCard({
@@ -63,30 +63,30 @@ function StatCard({
 }) {
   const body: ReactNode = (
     <>
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
           {label}
         </p>
         <span
           className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1",
             ICON_TONES[tone]
           )}
         >
           <Icon className="h-4 w-4" aria-hidden />
         </span>
       </div>
-      <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">
+      <p className="mt-3 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">
         {value}
       </p>
-      {hint ? <p className="mt-1 text-xs text-slate-600">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 text-xs text-slate-600">{hint}</p> : null}
     </>
   );
 
   const className = cn(
-    "block rounded-lg border p-4 text-left",
+    "block rounded-xl border p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
     TONES[tone],
-    onClick && "cursor-pointer transition-shadow hover:shadow-sm"
+    onClick && "cursor-pointer transition-shadow hover:shadow-md"
   );
 
   return onClick ? (

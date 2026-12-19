@@ -451,7 +451,7 @@ export default function NewCase() {
                     key={part.key}
                     className="flex gap-2 text-xs text-slate-700"
                   >
-                    <span aria-hidden className="text-teal-600">
+                    <span aria-hidden className="text-sky-700">
                       •
                     </span>
                     {part.text}

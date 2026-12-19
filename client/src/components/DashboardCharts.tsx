@@ -101,7 +101,7 @@ function Panel({
   return (
     <section
       className={cn(
-        "rounded-lg border border-slate-200 bg-white p-4",
+        "rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4",
         className
       )}
     >

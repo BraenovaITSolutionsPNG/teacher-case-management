@@ -30,39 +30,30 @@ export function CardPanel({
 }: {
   title?: string;
   description?: string;
-  /**
-   * A mark shown to the left of the title, for panels that are identifiable at a
-   * glance across a long screen.
-   *
-   * Decorative, and the caller is expected to pass an `aria-hidden` icon: the
-   * title beside it already names the panel, so a described icon is the same
-   * label twice. It is a slot rather than a name because the tone is part of the
-   * meaning-an overdue panel in red and a settled one in the same grey are
-   * different signals, and a component that picked the colour itself could not
-   * tell them apart.
-   */
   icon?: ReactNode;
   action?: ReactNode;
   className?: string;
-  /** Override for panels holding a full-bleed table or chart. */
   bodyClassName?: string;
   children: ReactNode;
 }) {
   return (
     <section
-      className={cn("rounded-lg border border-slate-200 bg-white", className)}
+      className={cn(
+        "rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
+        className
+      )}
     >
       {title || action ? (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-3">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
             {title ? (
               <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                {icon}
+                {icon ? <span className="text-slate-500">{icon}</span> : null}
                 {title}
               </h2>
             ) : null}
             {description ? (
-              <p className="mt-0.5 text-xs text-slate-600">{description}</p>
+              <p className="mt-1 text-sm leading-6 text-slate-600">{description}</p>
             ) : null}
           </div>
           {action ? (
@@ -70,7 +61,7 @@ export function CardPanel({
           ) : null}
         </header>
       ) : null}
-      <div className={cn("p-4", bodyClassName)}>{children}</div>
+      <div className={cn("p-5", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -217,34 +208,27 @@ export function StatTable({
     tone?: string;
   }[];
   className?: string;
-  /** No figures yet: draw the shape, not the numbers. */
   loading?: boolean;
-  /** Why there are no figures. Wins over `loading`, since an error is not a wait. */
   error?: ReactNode;
 }) {
-  // The error wins, and it has to: a failed request is also one that will never
-  // produce figures, so treating "loading" as the condition would leave a
-  // skeleton on screen permanently.
   const waiting = loading && !error;
 
   return (
     <div>
       <div
         aria-busy={waiting || undefined}
-        className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-4", className)}
+        className={cn("grid gap-3 sm:grid-cols-2 xl:grid-cols-4", className)}
       >
         {items.map(item => (
           <div
             key={item.label}
-            className="rounded-lg border border-slate-200 bg-white p-4"
+            className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
               {item.label}
             </p>
             {waiting ? (
-              // The card's own shape, so the page does not resize when the
-              // figures land.
-              <div className="mt-1.5 space-y-1.5" aria-hidden>
+              <div className="mt-2 space-y-1.5" aria-hidden>
                 <Skeleton className="h-7 w-12" />
                 <Skeleton className="h-3 w-24" />
               </div>
@@ -252,17 +236,14 @@ export function StatTable({
               <>
                 <p
                   className={cn(
-                    "mt-1.5 text-2xl font-semibold tabular-nums",
-                    // An errored figure is muted rather than toned: the colour is
-                    // a judgement about the province, and there is no province to
-                    // judge.
+                    "mt-2 text-2xl font-semibold tabular-nums tracking-tight",
                     error ? "text-slate-400" : (item.tone ?? "text-slate-900")
                   )}
                 >
                   {error ? "-" : item.value}
                 </p>
                 {item.detail ? (
-                  <p className="mt-0.5 text-xs text-slate-600">{item.detail}</p>
+                  <p className="mt-1 text-xs text-slate-600">{item.detail}</p>
                 ) : null}
               </>
             )}

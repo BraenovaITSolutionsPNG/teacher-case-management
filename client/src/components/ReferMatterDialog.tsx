@@ -225,7 +225,7 @@ export function ReferMatterDialog({
                     className={cn(
                       "flex cursor-pointer items-start gap-2 rounded border p-2 text-xs transition-colors",
                       checked
-                        ? "border-teal-300 bg-teal-50/60 text-teal-900"
+                        ? "border-sky-300 bg-sky-50/60 text-sky-900"
                         : "border-slate-200 text-slate-700 hover:bg-slate-50",
                       criterion.legalOnly && !checked && "border-rose-100"
                     )}

@@ -116,7 +116,7 @@ export function PageLoader({ label = "Loading" }: { label?: string }) {
       aria-live="polite"
       className="flex min-h-screen flex-col items-center justify-center gap-5 bg-slate-50 px-6"
     >
-      <LoaderMark className="h-16 w-16 text-teal-700" />
+      <LoaderMark className="h-16 w-16 text-sky-700" />
       <p className="text-sm font-medium tracking-wide text-slate-500">
         {label}
       </p>

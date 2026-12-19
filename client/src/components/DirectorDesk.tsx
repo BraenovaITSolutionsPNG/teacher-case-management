@@ -204,17 +204,15 @@ export function DirectorDesk({ desk }: { desk: Desk }) {
   const active = groups.find(group => group.key === open) ?? groups[0];
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white">
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-3">
-        <h2 className="text-sm font-semibold text-slate-900">
-          Your desk
-          <span className="ml-2 text-xs font-normal text-slate-500">
-            The matters raised to you, and those that need your eye
-          </span>
-        </h2>
+    <section className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Your desk</h2>
+          <p className="mt-1 text-sm text-slate-600">Matters raised to the Director and those needing attention.</p>
+        </div>
       </header>
 
-      <div className="flex flex-wrap gap-1 border-b border-slate-200 px-2 py-2">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 px-4 py-3">
         {groups.map(group => {
           const Icon = group.icon;
           const selected = group.key === active.key;
@@ -225,20 +223,15 @@ export function DirectorDesk({ desk }: { desk: Desk }) {
               onClick={() => setOpen(group.key)}
               aria-current={selected}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors",
+                "inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors",
                 selected
-                  ? "bg-primary text-primary-foreground"
-                  : "text-slate-600 hover:bg-slate-100"
+                  ? "border-sky-200 bg-sky-50 text-sky-900"
+                  : "border-transparent bg-slate-50 text-slate-600 hover:border-slate-200 hover:bg-white hover:text-slate-900"
               )}
             >
-              <Icon className="h-3.5 w-3.5" aria-hidden />
-              {group.label}
-              <span
-                className={cn(
-                  "rounded px-1 text-[11px] tabular-nums",
-                  selected ? "bg-white/20" : "bg-slate-100 text-slate-700"
-                )}
-              >
+              <Icon className={cn("h-3.5 w-3.5", selected ? "text-sky-700" : "text-slate-500")} aria-hidden />
+              <span>{group.label}</span>
+              <span className={cn("rounded px-1.5 py-0.5 text-[11px] tabular-nums", selected ? "bg-white text-sky-800 ring-1 ring-sky-100" : "bg-white text-slate-700 ring-1 ring-slate-200")}>
                 {desk.counts[group.key as keyof typeof desk.counts]}
               </span>
             </button>

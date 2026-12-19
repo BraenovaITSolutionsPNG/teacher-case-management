@@ -1059,7 +1059,7 @@ function ComplianceTab() {
           {GOLDEN_RULE_PARTS.map(part => (
             <li key={part.key} className="flex gap-2 text-sm text-slate-700">
               <ShieldCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-teal-600"
+                className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
                 aria-hidden
               />
               {part.text}
@@ -1128,7 +1128,7 @@ function CaseCell({ id, caseNumber }: { id: string; caseNumber: string }) {
     <DenseCell>
       <Link
         href={`/cases/${id}`}
-        className="font-mono text-xs font-medium text-teal-800 hover:underline"
+        className="font-mono text-xs font-medium text-sky-800 hover:text-sky-900 hover:underline"
       >
         {caseNumber}
       </Link>
@@ -1166,7 +1166,7 @@ function Breakdown({
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
                 <div
-                  className="h-full rounded-full bg-teal-600/70"
+                  className="h-full rounded-full bg-sky-600/70"
                   style={{ width: `${(row.count / max) * 100}%` }}
                 />
               </div>

@@ -67,7 +67,7 @@ export default function Settings() {
               reader was reading it as an ordinary heading. */}
           <div
             role="alert"
-            className="rounded-lg border border-slate-200 bg-white px-6 py-12 text-center"
+            className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-6 py-12 text-center"
           >
             <UserCog className="mx-auto h-9 w-9 text-slate-300" aria-hidden />
             <h1 className="mt-3 text-lg font-semibold text-slate-900">
@@ -213,7 +213,7 @@ export default function Settings() {
                       className="flex items-start gap-2 text-sm text-slate-700"
                     >
                       <ShieldCheck
-                        className="mt-0.5 h-4 w-4 shrink-0 text-teal-600"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
                         aria-hidden
                       />
                       {capabilityLabel(capability)}
@@ -458,7 +458,7 @@ function DeviceRow({
         <p className="text-sm font-medium text-slate-900">
           {session.device}
           {badge ? (
-            <span className="ml-2 rounded bg-teal-50 px-1.5 py-0.5 text-xs font-medium text-teal-800">
+            <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">
               {badge}
             </span>
           ) : null}

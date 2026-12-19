@@ -23,13 +23,17 @@ import {
 import { useIsMobile } from "@/hooks/useMobile";
 import { useRouteNavigate } from "@/hooks/useRouteNavigate";
 import {
+  BookOpen,
   ClipboardList,
   FilePlus2,
   LayoutDashboard,
   Loader2,
   LogOut,
   PanelLeft,
+  Search,
+  Settings,
   ShieldCheck,
+  Wrench,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -39,7 +43,7 @@ import { Button } from "./ui/button";
 import { can, canAny, dashboardFor, type Capability } from "@shared/access";
 import type { DashboardVariant } from "@shared/access";
 import type { Role } from "@shared/roles";
-import { Settings, Wrench } from "lucide-react";
+import { ROLE_LABELS } from "@shared/roles";
 import {
   CommandDialog,
   CommandEmpty,
@@ -48,75 +52,65 @@ import {
   CommandItem,
   CommandList,
 } from "./ui/command";
+import { cn } from "@/lib/utils";
 
-/**
- * Navigation, gated on the capability the destination actually needs rather than
- * on a rank. A plain administrator has oversight rights but no system statistics,
- * so the menu hides the platform section from them instead of offering a link
- * that returns a refusal-the same rule `requireCapability` applies server-side.
- */
-const menuItems: {
+type MenuItem = {
   icon: typeof LayoutDashboard;
   label: string;
   path: string;
-  /** Omitted means every signed-in officer may open it. */
+  description?: string;
   requires?: Capability;
-  /** Held-in-any is the alternative: the item opens if the role holds one. */
   requiresAny?: readonly Capability[];
-  /**
-   * The dashboard variants the item is deliberately withheld from, even though
-   * the role could open it. The register and registration are the caseworker's
-   * day-to-day instruments; on the Director's variant the overview is the desk
-   * of matters raised to him, so the working list and the register form are not
-   * offered there. The capability gate still permits them-the reduction is
-   * about what the job is, not about refusing access.
-   */
   hiddenFor?: readonly DashboardVariant[];
-}[] = [
-  { icon: LayoutDashboard, label: "Overview", path: "/" },
+};
+
+type MenuSection = {
+  label: string;
+  items: MenuItem[];
+};
+
+const menuSections: MenuSection[] = [
   {
-    icon: ClipboardList,
-    label: "Case register",
-    path: "/cases",
-    hiddenFor: ["director"],
+    label: "Workspace",
+    items: [
+      { icon: LayoutDashboard, label: "Overview", path: "/", description: "Dashboard and monitoring" },
+      { icon: ClipboardList, label: "Case register", path: "/cases", hiddenFor: ["director"], description: "All matters" },
+      { icon: FilePlus2, label: "Register matter", path: "/cases/new", requires: "matter:register", hiddenFor: ["director"], description: "Create a new case" },
+      { icon: ShieldCheck, label: "Reports", path: "/reports", requires: "report:view", description: "Briefs and compliance" },
+    ],
   },
   {
-    icon: FilePlus2,
-    label: "Register matter",
-    path: "/cases/new",
-    requires: "matter:register",
-    hiddenFor: ["director"],
-  },
-  {
-    icon: ShieldCheck,
-    label: "Reports",
-    path: "/reports",
-    requires: "report:view",
-  },
-  { icon: Settings, label: "Settings", path: "/settings" },
-  // Any of the four platform capabilities opens this screen, not just
-  // platform:users: the tabs behind it are gated individually, and the
-  // Administrator tier holds platform:oversight.
-  {
-    icon: Wrench,
-    label: "Administration",
-    path: "/admin",
-    requiresAny: [
-      "platform:users",
-      "platform:oversight",
-      "platform:audit",
-      "platform:stats",
+    label: "System",
+    items: [
+      { icon: Settings, label: "Settings", path: "/settings", description: "Account and preferences" },
+      {
+        icon: Wrench,
+        label: "Administration",
+        path: "/admin",
+        description: "Users and platform controls",
+        requiresAny: ["platform:users", "platform:oversight", "platform:audit", "platform:stats"],
+      },
+      { icon: BookOpen, label: "Guide", path: "/guide", description: "How to use the platform" },
     ],
   },
 ];
 
-function permittedItems(role: Role | undefined) {
+function permittedSections(role: Role | undefined): MenuSection[] {
   const variant = dashboardFor(role);
-  return menuItems.filter(item => {
-    if (item.hiddenFor?.includes(variant)) return false;
-    if (item.requiresAny) return canAny(role, item.requiresAny);
-    return !item.requires || can(role, item.requires);
-  });
+  return menuSections
+    .map(section => ({
+      ...section,
+      items: section.items.filter(item => {
+        if (item.hiddenFor?.includes(variant)) return false;
+        if (item.requiresAny) return canAny(role, item.requiresAny);
+        return !item.requires || can(role, item.requires);
+      }),
+    }))
+    .filter(section => section.items.length > 0);
+}
+
+function permittedItems(role: Role | undefined) {
+  return permittedSections(role).flatMap(section => section.items);
 }
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
@@ -248,20 +242,18 @@ function DashboardLayoutContent({
   setSidebarWidth,
 }: DashboardLayoutContentProps) {
   const { user, logout } = useAuth();
-  // wouter returned a `[path, navigate]` pair; App Router splits it.
   const location = usePathname();
-  const router = useRouter();
-  // For the command palette, which is a list of routes rather than a list of
-  // anchors and so cannot be seen by the route-change bar's click listener.
   const navigate = useRouteNavigate();
   const { state, toggleSidebar } = useSidebar();
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
-  const permitted = permittedItems(user?.role);
+  const sections = permittedSections(user?.role);
+  const permitted = sections.flatMap(s => s.items);
   const activeMenuItem = permitted.find(item => item.path === location);
   const isMobile = useIsMobile();
+  const roleLabel = user?.role ? ROLE_LABELS[user.role as Role] ?? user.role : "Officer";
 
   useEffect(() => {
     if (isCollapsed) {
@@ -304,124 +296,107 @@ function DashboardLayoutContent({
       <div className="relative" ref={sidebarRef}>
         <Sidebar
           collapsible="icon"
-          className="border-r-0"
+          className="border-r border-slate-200/80 bg-white text-slate-900"
           disableTransition={isResizing}
         >
-          {/* Auto height, not the h-16 it used to be: the header now carries the
-              wordmark row *and* the logo row, and a fixed 64px clipped the
-              title off the top of the sidebar. */}
-          <SidebarHeader className="h-auto justify-center">
-            <div className="flex items-center gap-3 px-2 transition-all w-full">
+          <SidebarHeader className="h-auto gap-0 border-b border-slate-200/80 px-3 py-3">
+            <div className="flex items-center gap-3">
               <button
                 onClick={toggleSidebar}
-                className="h-8 w-8 flex items-center justify-center hover:bg-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                 aria-label="Toggle navigation"
               >
-                <PanelLeft className="h-4 w-4 text-muted-foreground" />
+                <PanelLeft className="h-4 w-4" />
               </button>
               {!isCollapsed ? (
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-semibold tracking-tight truncate">
-                    TSC Provincial Matters
-                  </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-800">
+                    TSC Papua New Guinea
+                  </p>
+                  <p className="truncate text-sm font-semibold tracking-tight text-slate-900">
+                    Provincial Matters
+                  </p>
                 </div>
               ) : null}
             </div>
             {!isCollapsed ? (
-              <div className="px-3 pb-3 pt-1" aria-label="Organisation logos">
-                <OrganisationLogos markClassName="h-12 flex-1" />
+              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-2" aria-label="Organisation logos">
+                <OrganisationLogos markClassName="h-9 flex-1" />
               </div>
             ) : null}
           </SidebarHeader>
 
-          <SidebarContent className="gap-0">
-            <SidebarMenu className="px-2 py-1">
-              {/*
-               * Real links, not buttons that call `router.push`.
-               *
-               * `router.push` starts a navigation at the moment of the click, so
-               * the officer waits for the next screen's server render before
-               * anything appears-measured on the dashboard at 3.7s, which is
-               * most of why moving around felt slow. A `Link` lets App Router
-               * fetch that payload as soon as the item is on screen, so by the
-               * time it is clicked the next page has usually already arrived and
-               * the move is immediate.
-               *
-               * It also makes these items middle-clickable and openable in a new
-               * tab, which a button is not, and it means a browser that restores
-               * a session lands somewhere real.
-               *
-               * `asChild` hands the button's props to the link, so the styling
-               * and the active state are still the sidebar's own.
-               */}
-              {permitted.map(item => {
-                const isActive = location === item.path;
-                return (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      asChild
-                      tooltip={item.label}
-                      className={`h-10 transition-all font-normal`}
-                    >
-                      <Link href={item.path}>
-                        <item.icon
-                          className={`h-4 w-4 ${isActive ? "text-primary" : ""}`}
-                        />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
+          <SidebarContent className="gap-0 px-2 py-3">
+            {sections.map(section => (
+              <div key={section.label} className="mb-4 last:mb-0">
+                {!isCollapsed ? (
+                  <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    {section.label}
+                  </p>
+                ) : null}
+                <SidebarMenu className="gap-1">
+                  {section.items.map(item => {
+                    const isActive = location === item.path;
+                    return (
+                      <SidebarMenuItem key={item.path}>
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          asChild
+                          tooltip={item.label}
+                          className={cn(
+                            "h-10 rounded-md px-3 font-medium text-slate-600 transition-colors duration-fast",
+                            "hover:bg-slate-100 hover:text-slate-900",
+                            "data-[active=true]:bg-sky-50 data-[active=true]:text-sky-900 data-[active=true]:shadow-[inset_3px_0_0_0_#0369a1]"
+                          )}
+                        >
+                          <Link href={item.path}>
+                            <item.icon className={cn("h-4 w-4", isActive ? "text-sky-700" : "text-slate-500")} />
+                            <span>{item.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </div>
+            ))}
           </SidebarContent>
 
-          <SidebarFooter className="p-3">
+          <SidebarFooter className="border-t border-slate-200/80 p-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-accent/50 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <Avatar className="h-9 w-9 border shrink-0">
-                    {/*
-                     * The officer's photo when they have uploaded one, and their
-                     * initial when they have not. This block was the initial alone,
-                     * so an officer who had set a photo on the settings screen
-                     * still saw "J" here-the two screens disagreed about who
-                     * they were, and the sidebar is the one present on every page.
-                     *
-                     * A plain img through the storage proxy rather than
-                     * next/image, for the reason in AvatarUpload: the proxy
-                     * answers with a signed redirect and sets the content type, so
-                     * there is no optimisable asset to hand the optimiser.
-                     */}
+                <button className="flex w-full items-center gap-3 rounded-lg border border-transparent px-2 py-2 text-left transition-colors hover:border-slate-200 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+                  <Avatar className="h-9 w-9 shrink-0 border border-slate-200">
                     {user?.avatarKey ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={`/files/${user.avatarKey}`}
-                        alt={
-                          user.name ? `${user.name}'s photo` : "Officer photo"
-                        }
+                        alt={user.name ? `${user.name}'s photo` : "Officer photo"}
                         width={36}
                         height={36}
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <AvatarFallback className="text-xs font-medium">
-                        {user?.name?.charAt(0).toUpperCase()}
+                      <AvatarFallback className="bg-sky-100 text-xs font-semibold text-sky-800">
+                        {user?.name?.charAt(0).toUpperCase() || "U"}
                       </AvatarFallback>
                     )}
                   </Avatar>
-                  <div className="flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
-                    <p className="text-sm font-medium truncate leading-none">
+                  <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+                    <p className="truncate text-sm font-medium leading-none text-slate-900">
                       {user?.name || "-"}
                     </p>
-                    <p className="text-xs text-muted-foreground truncate mt-1.5">
-                      {user?.email || "-"}
-                    </p>
+                    <p className="mt-1.5 truncate text-xs text-slate-500">{roleLabel}</p>
                   </div>
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem asChild>
+                  <Link href="/settings" className="cursor-pointer">
+                    <Settings className="mr-2 h-4 w-4" />
+                    <span>Settings</span>
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={logout}
                   className="cursor-pointer text-destructive focus:text-destructive"
@@ -434,7 +409,7 @@ function DashboardLayoutContent({
           </SidebarFooter>
         </Sidebar>
         <div
-          className={`absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-primary/20 transition-colors ${isCollapsed ? "hidden" : ""}`}
+          className={`absolute top-0 right-0 h-full w-1 cursor-col-resize transition-colors hover:bg-sky-200 ${isCollapsed ? "hidden" : ""}`}
           onMouseDown={() => {
             if (isCollapsed) return;
             setIsResizing(true);
@@ -443,44 +418,38 @@ function DashboardLayoutContent({
         />
       </div>
 
-      <SidebarInset>
-        {isMobile && (
-          <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />
-              <div className="flex items-center gap-3">
-                <div className="flex flex-col gap-1">
-                  <span className="tracking-tight text-foreground">
-                    {activeMenuItem?.label ?? "Menu"}
-                  </span>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPaletteOpen(true)}
-                  className="h-8 gap-2 text-xs text-muted-foreground"
-                >
-                  Go to
-                  <kbd className="rounded border bg-muted px-1 font-sans text-[10px]">
-                    ⌘K
-                  </kbd>
-                </Button>
-              </div>
-              <div
-                className="flex items-center gap-1.5"
-                aria-label="Organisation logos"
-              >
-                <OrganisationLogos
-                  markClassName="h-8 w-11"
-                  sizes="48px"
-                  width={48}
-                  height={36}
-                />
-              </div>
+      <SidebarInset className="bg-[#f6f9fc]">
+        <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-white/85">
+          <div className="flex min-w-0 items-center gap-3">
+            {isMobile ? <SidebarTrigger className="h-9 w-9 rounded-md border border-slate-200 bg-white" /> : null}
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                Case management workspace
+              </p>
+              <h1 className="truncate text-sm font-semibold text-slate-900 sm:text-base">
+                {activeMenuItem?.label ?? "Overview"}
+              </h1>
             </div>
           </div>
-        )}
-        <main className="flex-1 p-4">{children}</main>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setPaletteOpen(true)}
+              className="h-9 gap-2 border-slate-200 bg-slate-50 px-3 text-sm text-slate-600 hover:bg-white hover:text-slate-900"
+            >
+              <Search className="h-4 w-4" />
+              <span className="hidden sm:inline">Go to section</span>
+              <span className="sm:hidden">Go to</span>
+              <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 font-sans text-[10px] text-slate-500 md:inline">
+                ⌘K
+              </kbd>
+            </Button>
+            <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 md:flex" aria-label="Organisation logos">
+              <OrganisationLogos markClassName="h-8 w-10" sizes="40px" width={40} height={32} />
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 p-4 sm:p-6">{children}</main>
       </SidebarInset>
 
       <CommandPalette
@@ -508,7 +477,7 @@ function CommandPalette({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  items: { icon: typeof LayoutDashboard; label: string; path: string }[];
+  items: { icon: typeof LayoutDashboard; label: string; path: string; description?: string }[];
   onNavigate: (path: string) => void;
 }) {
   useEffect(() => {
@@ -537,11 +506,15 @@ function CommandPalette({
           {items.map(item => (
             <CommandItem
               key={item.path}
-              value={`${item.label} ${item.path}`}
+              value={`${item.label} ${item.path} ${item.description ?? ""}`}
               onSelect={() => onNavigate(item.path)}
+              className="flex items-center gap-3 py-2.5"
             >
-              <item.icon className="mr-2 h-4 w-4" />
-              {item.label}
+              <item.icon className="h-4 w-4 text-slate-500" />
+              <div className="min-w-0">
+                <p className="text-sm text-slate-900">{item.label}</p>
+                {item.description ? <p className="text-xs text-slate-500">{item.description}</p> : null}
+              </div>
             </CommandItem>
           ))}
         </CommandGroup>

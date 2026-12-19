@@ -73,7 +73,7 @@ export default function Guide() {
               height={36}
             />
             <span className="text-lg font-bold tracking-tight text-slate-900">
-              tsc<span className="text-teal-600">matters</span>
+              tsc<span className="text-sky-700">matters</span>
             </span>
           </div>
           <Button variant="outline" onClick={() => router.back()}>
@@ -118,7 +118,7 @@ export default function Guide() {
             {matterTypeValues.map(value => (
               <li
                 key={value}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-[0.9375rem] text-slate-700"
+                className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-4 py-3 text-[0.9375rem] text-slate-700"
               >
                 {value}
               </li>
@@ -132,7 +132,7 @@ export default function Guide() {
             The standard status codes the Director monitors cases by. A matter
             carries exactly one at a time.
           </p>
-          <dl className="mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+          <dl className="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             {STATUS_VALUES.map(status => (
               <div
                 key={status}
@@ -165,7 +165,7 @@ export default function Guide() {
             {ROLE_VALUES.map(role => (
               <li
                 key={role}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-4"
+                className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-4 py-4"
               >
                 <span className="block text-[0.9375rem] font-semibold text-slate-800">
                   {ROLE_TITLES[role]}
@@ -202,7 +202,7 @@ export default function Guide() {
             {OFFICER_DUTIES.map(duty => (
               <li
                 key={duty.key}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-3"
+                className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-4 py-3"
               >
                 <span className="block text-[0.9375rem] font-medium text-slate-800">
                   {duty.label}
@@ -234,7 +234,7 @@ export default function Guide() {
             {ASSISTANT_FUNCTIONS.map(fn => (
               <li
                 key={fn.key}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-3"
+                className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-4 py-3"
               >
                 <span className="block text-[0.9375rem] font-medium text-slate-800">
                   {fn.label}
@@ -259,7 +259,7 @@ export default function Guide() {
             subject matter-referring matters requiring specialized or
             higher-level determination to the right Section.
           </p>
-          <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <table className="w-full text-left text-[0.9375rem]">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
                 <tr>
@@ -298,7 +298,7 @@ export default function Guide() {
             {REFERRAL_CRITERIA.map(criterion => (
               <li
                 key={criterion.key}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[0.9375rem] text-slate-700"
+                className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-4 py-2.5 text-[0.9375rem] text-slate-700"
               >
                 {criterion.text}
                 {criterion.legalOnly ? (
@@ -324,7 +324,7 @@ export default function Guide() {
             {ESCALATION_LEVELS.map(level => (
               <li
                 key={level.level}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-3"
+                className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-4 py-3"
               >
                 <span className="block text-[0.9375rem] font-medium text-slate-800">
                   {escalationLabel(level.level)}

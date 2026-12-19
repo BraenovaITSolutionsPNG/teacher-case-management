@@ -29,7 +29,7 @@ export function TabStrip({
   return (
     <TabsList
       className={cn(
-        "h-auto w-full flex-wrap justify-start rounded-none border-b border-slate-200 bg-transparent p-0",
+        "h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
         className
       )}
       {...props}
@@ -47,10 +47,9 @@ export function TabStripItem({
   return (
     <TabsTrigger
       className={cn(
-        "-mb-px h-auto flex-none rounded-none border-b-2 border-transparent px-3 py-2 text-sm font-medium text-slate-600",
-        "hover:border-slate-300 hover:text-slate-900",
-        "data-[state=active]:border-teal-600 data-[state=active]:text-teal-800 data-[state=active]:shadow-none",
-        "data-[state=active]:bg-transparent",
+        "h-9 flex-none rounded-md border border-transparent px-3 text-sm font-medium text-slate-600 shadow-none transition-colors",
+        "hover:bg-slate-50 hover:text-slate-900",
+        "data-[state=active]:border-sky-200 data-[state=active]:bg-sky-50 data-[state=active]:text-sky-900",
         className
       )}
       {...props}

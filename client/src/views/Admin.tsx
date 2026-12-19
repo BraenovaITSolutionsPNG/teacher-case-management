@@ -122,7 +122,7 @@ const ADMIN_TABS: {
 
 const roleBadge: Record<Role, string> = {
   staff: "bg-sky-50 text-sky-700 border-sky-200",
-  assistant: "bg-teal-50 text-teal-800 border-teal-300",
+  assistant: "bg-sky-50 text-sky-800 border-sky-200",
   commissioner: "bg-violet-50 text-violet-700 border-violet-200",
   admin: "bg-amber-50 text-amber-700 border-amber-200",
   super_admin: "bg-slate-950 text-white border-slate-950",

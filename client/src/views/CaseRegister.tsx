@@ -461,7 +461,7 @@ export default function CaseRegister() {
                       <DenseCell>
                         <Link
                           href={`/cases/${item.id}`}
-                          className="font-mono text-xs font-medium text-teal-800 hover:underline"
+                          className="font-mono text-xs font-medium text-sky-800 hover:text-sky-900 hover:underline"
                         >
                           {item.caseNumber}
                         </Link>
